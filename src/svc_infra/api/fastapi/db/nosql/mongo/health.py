@@ -11,9 +11,5 @@ def make_mongo_health_router(
 ) -> APIRouter:
     router = public_router(prefix=prefix, include_in_schema=include_in_schema)
 
-    @router.get("")
-    async def healthcheck():
-        ok = await ping_mongo()
-        return {"ok": ok}
 
     return router

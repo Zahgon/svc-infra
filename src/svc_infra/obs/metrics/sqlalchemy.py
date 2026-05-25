@@ -42,32 +42,5 @@ def bind_sqlalchemy_pool_metrics(
 
     from sqlalchemy import event
 
-    @event.listens_for(sync_engine, "engine_connect")
-    def _(conn, branch):
-        # Update gauges on engine_connect as a cheap heartbeat
-        pool = sync_engine.pool
-        try:
-            _pool_in_use.labels(label).set(pool.checkedout())  # type: ignore[attr-defined]
-            _pool_available.labels(label).set(pool.size() - pool.checkedout())  # type: ignore[attr-defined]
-        except Exception:
-            pass
 
-    @event.listens_for(sync_engine, "checkout")
-    def _checkout(dbapi_con, con_record, con_proxy):
-        _pool_checked_out_total.labels(label).inc()
-        try:
-            pool = sync_engine.pool
-            _pool_in_use.labels(label).set(pool.checkedout())  # type: ignore[attr-defined]
-            _pool_available.labels(label).set(pool.size() - pool.checkedout())  # type: ignore[attr-defined]
-        except Exception:
-            pass
 
-    @event.listens_for(sync_engine, "checkin")
-    def _checkin(dbapi_con, con_record):
-        _pool_checked_in_total.labels(label).inc()
-        try:
-            pool = sync_engine.pool
-            _pool_in_use.labels(label).set(pool.checkedout())  # type: ignore[attr-defined]
-            _pool_available.labels(label).set(pool.size() - pool.checkedout())  # type: ignore[attr-defined]
-        except Exception:
-            pass

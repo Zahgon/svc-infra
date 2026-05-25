@@ -105,13 +105,7 @@ class LoadedContent:
             >>> data = {"content": "Hello", "source": "test.txt"}
             >>> content = LoadedContent.from_dict(data)
         """
-        return cls(
-            content=data.get("content", ""),
-            metadata=data.get("metadata", {}),
-            source=data.get("source", ""),
-            content_type=data.get("content_type"),
-            encoding=data.get("encoding", "utf-8"),
-        )
+        pass
 
     def __len__(self) -> int:
         """Return the length of the content."""

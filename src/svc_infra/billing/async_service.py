@@ -60,29 +60,6 @@ class AsyncBillingService:
         self.session = session
         self.tenant_id = tenant_id
 
-    async def record_usage(
-        self,
-        *,
-        metric: str,
-        amount: int,
-        at: datetime,
-        idempotency_key: str,
-        metadata: dict | None,
-    ) -> str:
-        if at.tzinfo is None:
-            at = at.replace(tzinfo=UTC)
-        evt = UsageEvent(
-            id=str(uuid.uuid4()),
-            tenant_id=self.tenant_id,
-            metric=metric,
-            amount=amount,
-            at_ts=at,
-            idempotency_key=idempotency_key,
-            metadata_json=metadata or {},
-        )
-        self.session.add(evt)
-        await self.session.flush()
-        return evt.id
 
     async def aggregate_daily(self, *, metric: str, day_start: datetime) -> int:
         day_start = day_start.replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=UTC)
@@ -130,20 +107,6 @@ class AsyncBillingService:
             )
         return total
 
-    async def list_daily_aggregates(
-        self, *, metric: str, date_from: datetime | None, date_to: datetime | None
-    ) -> list[UsageAggregate]:
-        q = select(UsageAggregate).where(
-            UsageAggregate.tenant_id == self.tenant_id,
-            UsageAggregate.metric == metric,
-            UsageAggregate.granularity == "day",
-        )
-        if date_from is not None:
-            q = q.where(UsageAggregate.period_start >= date_from)
-        if date_to is not None:
-            q = q.where(UsageAggregate.period_start < date_to)
-        rows = list((await self.session.execute(q)).scalars().all())
-        return rows
 
     async def generate_monthly_invoice(
         self, *, period_start: datetime, period_end: datetime, currency: str

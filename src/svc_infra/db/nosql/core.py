@@ -29,10 +29,6 @@ from svc_infra.db.nosql.utils import (
 )
 
 
-async def _ping(db: AsyncIOMotorDatabase) -> None:
-    res = await db.command("ping")
-    if not res or res.get("ok") != 1:
-        raise RuntimeError("Mongo ping failed")
 
 
 async def _ensure_collections(db: AsyncIOMotorDatabase, names: Iterable[str]) -> None:

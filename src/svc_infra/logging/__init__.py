@@ -88,54 +88,7 @@ class JsonFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         """Format a log record as JSON."""
-        # Base log structure
-        log_dict: dict[str, Any] = {
-            "timestamp": datetime.now(UTC).isoformat(),
-            "level": record.levelname,
-            "logger": record.name,
-            "message": record.getMessage(),
-        }
-
-        # Add exception info if present
-        if record.exc_info:
-            log_dict["exception"] = self.formatException(record.exc_info)
-
-        # Add context from context variable
-        context = _log_context.get()
-        if context:
-            log_dict.update(context)
-
-        # Add any extra fields from the log call
-        # Skip standard LogRecord attributes
-        standard_attrs = {
-            "name",
-            "msg",
-            "args",
-            "created",
-            "filename",
-            "funcName",
-            "levelname",
-            "levelno",
-            "lineno",
-            "module",
-            "msecs",
-            "pathname",
-            "process",
-            "processName",
-            "relativeCreated",
-            "stack_info",
-            "exc_info",
-            "exc_text",
-            "thread",
-            "threadName",
-            "taskName",
-            "message",
-        }
-        for key, value in record.__dict__.items():
-            if key not in standard_attrs and not key.startswith("_"):
-                log_dict[key] = value
-
-        return json.dumps(log_dict, default=str)
+        pass
 
 
 class TextFormatter(logging.Formatter):
@@ -150,20 +103,7 @@ class TextFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         """Format a log record as human-readable text."""
-        timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
-        base = f"{timestamp} [{record.levelname}] {record.name}: {record.getMessage()}"
-
-        # Add context if present
-        context = _log_context.get()
-        if context:
-            context_str = " ".join(f"{k}={v}" for k, v in context.items())
-            base = f"{base} [{context_str}]"
-
-        # Add exception if present
-        if record.exc_info:
-            base = f"{base}\n{self.formatException(record.exc_info)}"
-
-        return base
+        pass
 
 
 def configure_for_container(
@@ -201,38 +141,7 @@ def configure_for_container(
         >>> # Or with explicit settings
         >>> configure_for_container(level="DEBUG", json_format=False)
     """
-    # Determine settings
-    log_level = level or DEFAULT_LOG_LEVEL
-    use_json = json_format if json_format is not None else USE_JSON_FORMAT
-    output_stream = stream or sys.stderr
-
-    # Force unbuffered output
-    os.environ["PYTHONUNBUFFERED"] = "1"
-
-    # Get root logger
-    root_logger = logging.getLogger()
-    root_logger.setLevel(getattr(logging, log_level, logging.INFO))
-
-    # Remove existing handlers to avoid duplicates
-    root_logger.handlers.clear()
-
-    # Create handler with appropriate formatter
-    handler = logging.StreamHandler(output_stream)
-    handler.setLevel(getattr(logging, log_level, logging.INFO))
-
-    if use_json:
-        handler.setFormatter(JsonFormatter())
-    else:
-        handler.setFormatter(TextFormatter())
-
-    root_logger.addHandler(handler)
-
-    # Also configure uvicorn loggers to use our format
-    for logger_name in ("uvicorn", "uvicorn.access", "uvicorn.error"):
-        uvicorn_logger = logging.getLogger(logger_name)
-        uvicorn_logger.handlers.clear()
-        uvicorn_logger.addHandler(handler)
-        uvicorn_logger.propagate = False
+    pass
 
 
 def get_logger(name: str) -> logging.Logger:
@@ -287,17 +196,7 @@ def with_context(**kwargs: Any) -> Iterator[None]:
         >>> # Context is automatically cleared after the block
         >>> logger.info("No context here")
     """
-    # Get current context and merge with new values
-    current = _log_context.get()
-    new_context = {**current, **kwargs}
-
-    # Set new context
-    token = _log_context.set(new_context)
-    try:
-        yield
-    finally:
-        # Restore previous context
-        _log_context.reset(token)
+    pass
 
 
 def set_context(**kwargs: Any) -> None:
@@ -324,8 +223,7 @@ def set_context(**kwargs: Any) -> None:
         >>> # Clear at end of request
         >>> clear_context()
     """
-    current = _log_context.get()
-    _log_context.set({**current, **kwargs})
+    pass
 
 
 def clear_context() -> None:
@@ -342,7 +240,7 @@ def clear_context() -> None:
         >>> # ... handle request ...
         >>> clear_context()  # Clean up
     """
-    _log_context.set({})
+    pass
 
 
 def get_context() -> dict[str, Any]:
@@ -359,7 +257,7 @@ def get_context() -> dict[str, Any]:
         >>> ctx = get_context()
         >>> print(ctx)  # {"request_id": "abc-123"}
     """
-    return _log_context.get().copy()
+    pass
 
 
 __all__ = [

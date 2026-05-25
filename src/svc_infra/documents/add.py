@@ -47,10 +47,7 @@ def get_documents_manager(app: FastAPI) -> DocumentManager:
     Raises:
         RuntimeError: If add_documents() has not been called
     """
-    if not hasattr(app.state, "documents"):
-        raise RuntimeError("Documents not configured. Call add_documents(app) first.")
-
-    return cast("DocumentManager", app.state.documents)
+    pass
 
 
 def add_documents(
@@ -193,19 +190,7 @@ def add_documents(
             curl "http://localhost:8000/documents/list?user_id=user_123&limit=20&offset=20"
             ```
         """
-        # Get all docs for total count (before pagination)
-        all_docs = manager.list(user_id=user_id, limit=999999, offset=0)
-        total_count = len(all_docs)
-
-        # Get paginated docs
-        docs = manager.list(user_id=user_id, limit=limit, offset=offset)
-
-        return {
-            "documents": docs,
-            "total": total_count,
-            "limit": limit,
-            "offset": offset,
-        }
+        pass
 
     # Route 3: Get document metadata
     @router.get("/{document_id}", response_model=Document)
@@ -227,10 +212,7 @@ def add_documents(
             curl http://localhost:8000/documents/doc_abc123
             ```
         """
-        doc = manager.get(document_id)
-        if not doc:
-            raise HTTPException(status_code=404, detail="Document not found")
-        return doc
+        pass
 
     # Route 4: Delete document
     @router.delete("/{document_id}", status_code=204)
@@ -252,10 +234,7 @@ def add_documents(
             curl -X DELETE http://localhost:8000/documents/doc_abc123
             ```
         """
-        success = await manager.delete(document_id)
-        if not success:
-            raise HTTPException(status_code=404, detail="Document not found")
-        return Response(status_code=204)
+        pass
 
     # Mount router
     app.include_router(router)

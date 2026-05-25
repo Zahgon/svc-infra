@@ -59,135 +59,7 @@ def pagination_components_mutator(
     - Common filters: q, sort, created_[after|before], updated_[after|before]
     - Envelope: PaginatedList<T>
     """
-
-    def m(schema: dict) -> dict:
-        schema = dict(schema)
-        comps = schema.setdefault("components", {})
-        params = comps.setdefault("parameters", {})
-        schemas = comps.setdefault("schemas", {})
-
-        # ---- Parameters (reusable) ----
-        params.setdefault(
-            "cursor",
-            {
-                "name": "cursor",
-                "in": "query",
-                "required": False,
-                "schema": {"type": "string"},
-                "description": "Opaque cursor for forward pagination.",
-            },
-        )
-        params.setdefault(
-            "limit",
-            {
-                "name": "limit",
-                "in": "query",
-                "required": False,
-                "schema": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": max_limit,
-                    "default": default_limit,
-                },
-                "description": f"Max items to return (1..{max_limit}).",
-            },
-        )
-        params.setdefault(
-            "page",
-            {
-                "name": "page",
-                "in": "query",
-                "required": False,
-                "schema": {"type": "integer", "minimum": 1, "default": 1},
-                "description": "1-based page index (alternative to cursor).",
-            },
-        )
-        params.setdefault(
-            "page_size",
-            {
-                "name": "page_size",
-                "in": "query",
-                "required": False,
-                "schema": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": max_limit,
-                    "default": default_limit,
-                },
-                "description": f"Number of items per page (1..{max_limit}).",
-            },
-        )
-        params.setdefault(
-            "q",
-            {
-                "name": "q",
-                "in": "query",
-                "required": False,
-                "schema": {"type": "string"},
-                "description": "Free-text filter query.",
-            },
-        )
-        params.setdefault(
-            "sort",
-            {
-                "name": "sort",
-                "in": "query",
-                "required": False,
-                "schema": {
-                    "type": "string",
-                    "examples": ["created_at", "-created_at", "name", "-name"],
-                },
-                "description": "Sort field, prefix '-' for descending.",
-            },
-        )
-        for fld in ("created", "updated"):
-            params.setdefault(
-                f"{fld}_after",
-                {
-                    "name": f"{fld}_after",
-                    "in": "query",
-                    "required": False,
-                    "schema": {"type": "string"},
-                    "description": f"Only items with {fld}_at strictly after this HTTP-date (RFC 9110).",
-                },
-            )
-            params.setdefault(
-                f"{fld}_before",
-                {
-                    "name": f"{fld}_before",
-                    "in": "query",
-                    "required": False,
-                    "schema": {"type": "string"},
-                    "description": f"Only items with {fld}_at strictly before this HTTP-date (RFC 9110).",
-                },
-            )
-
-        # ---- Envelope schema (generic pattern) ----
-        # This is a non-generic "template" envelope; concrete versions are produced per endpoint, if desired.
-        schemas.setdefault(
-            "PaginatedList",
-            {
-                "type": "object",
-                "properties": {
-                    "items": {"type": "array", "items": {"type": "object"}},
-                    "next_cursor": {
-                        "type": "string",
-                        "nullable": True,
-                        "description": "Opaque cursor for next page (null when no more).",
-                    },
-                    "total": {
-                        "type": "integer",
-                        "nullable": True,
-                        "description": "Total items (may be null if not computed).",
-                    },
-                },
-                "required": ["items"],
-            },
-        )
-
-        return schema
-
-    return m
+    pass
 
 
 def auto_attach_pagination_params_mutator(
@@ -209,54 +81,7 @@ def auto_attach_pagination_params_mutator(
         "all_get"   -> for every GET op
     - Per-op opt-out: set operation's openapi_extra[flag_disable] = True
     """
-
-    def _should_apply(op: dict) -> bool:
-        if op.get(flag_disable) is True:
-            return False
-        if apply_when == "all_get":
-            return True
-        # array_200: inspect 200->application/json->schema
-        resps = op.get("responses") or {}
-        r200 = resps.get("200")
-        if not isinstance(r200, dict):
-            return False
-        content = r200.get("content") or {}
-        mt = content.get("application/json")
-        if not isinstance(mt, dict):
-            return False
-        sch = mt.get("schema") or {}
-        return isinstance(sch, dict) and sch.get("type") == "array"
-
-    def m(schema: dict) -> dict:
-        schema = dict(schema)
-        for _, method, op in _iter_ops(schema):
-            if method != "get":
-                continue
-            if not _should_apply(op):
-                continue
-
-            params = op.setdefault("parameters", [])
-
-            def _add_ref(name: str):
-                params.append({"$ref": f"#/components/parameters/{name}"})
-
-            if mode in ("cursor_only", "cursor_or_page"):
-                _add_ref("cursor")
-                _add_ref("limit")
-            if mode in ("page_only", "cursor_or_page"):
-                _add_ref("page")
-                _add_ref("page_size")
-            if attach_filters:
-                _add_ref("q")
-                _add_ref("sort")
-                _add_ref("created_after")
-                _add_ref("created_before")
-                _add_ref("updated_after")
-                _add_ref("updated_before")
-
-        return schema
-
-    return m
+    pass
 
 
 def normalize_problem_and_examples_mutator():
@@ -365,48 +190,6 @@ def auth_mutator(include_api_key: bool):
             final.append(d)
         return final
 
-    def _m(schema: dict) -> dict:
-        schema = dict(schema)
-
-        # Detect if any operation already references APIKeyHeader
-        any_op_wants_api_key = False
-        for _, _, op in _iter_ops(schema):
-            for sec in op.get("security") or []:
-                if isinstance(sec, dict) and "APIKeyHeader" in sec:
-                    any_op_wants_api_key = True
-                    break
-            if any_op_wants_api_key:
-                break
-
-        # Add OAuth2 (always)
-        comps = schema.setdefault("components", {}).setdefault("securitySchemes", {})
-        comps.setdefault(
-            "OAuth2PasswordBearer",
-            {
-                "type": "oauth2",
-                "flows": {"password": {"tokenUrl": auth_login_path, "scopes": {}}},
-            },
-        )
-
-        # Add API key scheme only if:
-        #  - include_api_key flag is True (from spec/root), OR
-        #  - at least one operation already references APIKeyHeader.
-        if include_api_key or any_op_wants_api_key:
-            comps.setdefault(
-                "APIKeyHeader",
-                {
-                    "type": "apiKey",
-                    "name": "X-API-Key",
-                    "in": "header",
-                },
-            )
-
-        # Normalize operation security (drop only 'SessionCookie')
-        drop = {"SessionCookie"}
-        for _, _, op in _iter_ops(schema):
-            op["security"] = _normalize_security_list(op.get("security"), drop)
-
-        return schema
 
     return _m
 
@@ -543,24 +326,6 @@ def attach_standard_responses_mutator(
     return m
 
 
-def drop_unused_components_mutator(
-    drop_responses: list[str] | None = None, drop_schemas: list[str] | None = None
-):
-    drop_responses = drop_responses or []
-    drop_schemas = drop_schemas or []
-
-    def m(schema: dict) -> dict:
-        schema = dict(schema)
-        comps = schema.get("components") or {}
-        if drop_responses and "responses" in comps:
-            for k in drop_responses:
-                comps["responses"].pop(k, None)
-        if drop_schemas and "schemas" in comps:
-            for k in drop_schemas:
-                comps["schemas"].pop(k, None)
-        return schema
-
-    return m
 
 
 def ensure_response_descriptions_mutator():

@@ -70,18 +70,7 @@ def bind_apikey_model(user_model: type[ModelBase], *, table_name: str = "api_key
 
         id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
 
-        @declared_attr
-        def user_id(cls) -> Mapped[uuid.UUID | None]:
-            return mapped_column(
-                GUID(),
-                ForeignKey(f"{user_model.__tablename__}.id", ondelete="SET NULL"),
-                nullable=True,
-                index=True,
-            )
 
-        @declared_attr
-        def user(cls):
-            return relationship(user_model.__name__, lazy="selectin")
 
         name: Mapped[str] = mapped_column(String(128), nullable=False)
 
@@ -128,9 +117,6 @@ def bind_apikey_model(user_model: type[ModelBase], *, table_name: str = "api_key
             plaintext = f"ak_{prefix}_{rand}"
             return plaintext, prefix, _hmac_sha256(plaintext)
 
-        @staticmethod
-        def hash(plaintext: str) -> str:
-            return _hmac_sha256(plaintext)
 
         def mark_used(self):
             self.last_used_at = _now()
@@ -144,24 +130,4 @@ def try_autobind_apikey_model(*, require_env: bool = False) -> type | None:
     If API keys aren’t bound yet, try to discover the User model and bind.
     - If require_env=True, only bind when AUTH_ENABLE_API_KEYS is truthy.
     """
-    global _ApiKeyModel
-    if _ApiKeyModel is not None:
-        return _ApiKeyModel
-
-    if require_env:
-        flag = os.getenv("AUTH_ENABLE_API_KEYS", "")
-        if str(flag).strip().lower() not in {"1", "true", "yes"}:
-            return None
-
-    try:
-        from svc_infra.db.sql.base import ModelBase
-
-        # SQLAlchemy 2.x: iterate registry mappers to get mapped classes
-        for mapper in list(ModelBase.registry.mappers):
-            cls = mapper.class_
-            if getattr(cls, "__svc_infra_auth_user__", False):
-                return bind_apikey_model(cls)  # binds and returns ApiKey
-    except Exception:
-        return None
-
-    return None
+    pass

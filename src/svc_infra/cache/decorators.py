@@ -113,88 +113,6 @@ def cache_read(
     else:
         tags_param = tags
 
-    def _decorator(func: Callable[..., Awaitable[Any]]):
-        # Try different cashews cache decorator signatures for compatibility
-        cache_kwargs: dict[str, Any] = {"tags": tuple(tags_param)}
-        if early_ttl is not None:
-            cache_kwargs["early_ttl"] = early_ttl
-        if refresh is not None:
-            cache_kwargs["refresh"] = refresh
-
-        wrapped = None
-        error_msgs: list[str] = []
-
-        # Attempt 1: With prefix parameter (preferred)
-        if namespace:
-            try:
-                wrapped = _cache.cache(ttl_val, template, prefix=namespace, **cache_kwargs)(func)
-            except TypeError as e:
-                error_msgs.append(f"prefix parameter: {e}")
-
-        # Attempt 2: With embedded namespace in key
-        if wrapped is None:
-            try:
-                key_with_namespace = (
-                    f"{namespace}:{template}"
-                    if namespace and not template.startswith(f"{namespace}:")
-                    else template
-                )
-                wrapped = _cache.cache(ttl_val, key_with_namespace, **cache_kwargs)(func)
-            except TypeError as e:
-                error_msgs.append(f"embedded namespace: {e}")
-
-        # Attempt 3: Minimal fallback
-        if wrapped is None:
-            try:
-                key_with_namespace = f"{namespace}:{template}" if namespace else template
-                wrapped = _cache.cache(ttl_val, key_with_namespace)(func)
-            except Exception as e:
-                error_msgs.append(f"minimal fallback: {e}")
-                logger.error(f"All cache decorator attempts failed: {error_msgs}")
-                raise RuntimeError(f"Failed to apply cache decorator: {error_msgs[-1]}") from e
-
-        # Attach key variants renderer for cache writers
-        wrapped.__svc_key_variants__ = build_key_variants_renderer(template)  # type: ignore[attr-defined]
-
-        # If tags were provided as a callable, populate cashews tag sets manually.
-        # This is best-effort and only affects invalidation-by-tag behavior.
-        if dynamic_tags_func is None:
-            return wrapped
-
-        sig = inspect.signature(func)
-        tag_key_prefix = getattr(_cache, "_tags_key_prefix", "_tag:")
-
-        async def _wrapped_with_dynamic_tags(*args, **kwargs):
-            result = await wrapped(*args, **kwargs)
-
-            try:
-                bound = sig.bind_partial(*args, **kwargs)
-                bound.apply_defaults()
-                ctx = dict(bound.arguments)
-
-                rendered_key = validate_cache_key(template.format(**ctx))
-                full_key = f"{namespace}:{rendered_key}" if namespace else rendered_key
-
-                raw_tags = dynamic_tags_func(*args, **kwargs)
-                for t in list(raw_tags) if raw_tags is not None else []:
-                    tag_val = str(t)
-                    if "{" in tag_val and "}" in tag_val:
-                        try:
-                            tag_val = tag_val.format(**ctx)
-                        except Exception:
-                            pass
-                    if tag_val:
-                        await _cache.set_add(tag_key_prefix + tag_val, full_key, expire=ttl_val)
-            except Exception:
-                # Don't let best-effort tag mapping break cache reads.
-                pass
-
-            return result
-
-        _wrapped_with_dynamic_tags.__svc_key_variants__ = getattr(  # type: ignore[attr-defined]
-            wrapped, "__svc_key_variants__", None
-        )
-        return _wrapped_with_dynamic_tags
 
     return _decorator
 
@@ -235,37 +153,6 @@ def cache_write(
             return await save_user(user_id, data)
     """
 
-    def _decorator(func: Callable[..., Awaitable[Any]]):
-        async def _wrapped(*args, **kwargs):
-            # Execute the original function
-            result = await func(*args, **kwargs)
-
-            try:
-                # Invalidate cache tags
-                resolved_tags = resolve_tags(tags, *args, **kwargs)
-                if resolved_tags:
-                    invalidated_count = await invalidate_tags(*resolved_tags)
-                    logger.debug(
-                        f"Invalidated {invalidated_count} cache entries for tags: {resolved_tags}"
-                    )
-            except Exception as e:
-                logger.error(f"Cache tag invalidation failed: {e}")
-            finally:
-                # Execute recache operations (always run, even if invalidation fails)
-                if recache:
-                    try:
-                        await execute_recache(
-                            recache,
-                            *args,
-                            max_concurrency=recache_max_concurrency,
-                            **kwargs,
-                        )
-                    except Exception as e:
-                        logger.error(f"Cache recaching failed: {e}")
-
-            return result
-
-        return _wrapped
 
     return _decorator
 

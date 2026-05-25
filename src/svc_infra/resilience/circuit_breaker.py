@@ -155,112 +155,36 @@ class CircuitBreaker:
     @property
     def state(self) -> CircuitState:
         """Get the current circuit state."""
-        return self._state
+        pass
 
     @property
     def stats(self) -> CircuitBreakerStats:
         """Get circuit breaker statistics."""
-        return self._stats
+        pass
 
     def _should_try_half_open(self) -> bool:
         """Check if enough time has passed to try half-open."""
-        if self._state != CircuitState.OPEN:
-            return False
-        if self._last_failure_time is None:
-            return True
-        elapsed = time.monotonic() - self._last_failure_time
-        return elapsed >= self.recovery_timeout
+        pass
 
     def _remaining_timeout(self) -> float | None:
         """Get remaining time until half-open attempt."""
-        if self._state != CircuitState.OPEN:
-            return None
-        if self._last_failure_time is None:
-            return 0.0
-        elapsed = time.monotonic() - self._last_failure_time
-        remaining = self.recovery_timeout - elapsed
-        return max(0.0, remaining)
+        pass
 
     def _transition_to(self, new_state: CircuitState) -> None:
         """Transition to a new state."""
-        if self._state != new_state:
-            logger.info(
-                "Circuit breaker '%s' state: %s -> %s",
-                self.name,
-                self._state.value,
-                new_state.value,
-            )
-            self._state = new_state
-            self._stats.state_changes += 1
-
-            if new_state == CircuitState.CLOSED:
-                self._failure_count = 0
-                self._success_count = 0
-            elif new_state == CircuitState.HALF_OPEN:
-                self._half_open_calls = 0
-                self._success_count = 0
+        pass
 
     async def _record_success(self) -> None:
         """Record a successful call."""
-        async with self._lock:
-            self._stats.successful_calls += 1
-
-            if self._state == CircuitState.HALF_OPEN:
-                self._success_count += 1
-                if self._success_count >= self.success_threshold:
-                    self._transition_to(CircuitState.CLOSED)
-            elif self._state == CircuitState.CLOSED:
-                # Reset failure count on success
-                self._failure_count = 0
+        pass
 
     async def _record_failure(self, exc: Exception) -> None:
         """Record a failed call."""
-        async with self._lock:
-            self._stats.failed_calls += 1
-            self._failure_count += 1
-            self._last_failure_time = time.monotonic()
-
-            if self._state == CircuitState.HALF_OPEN:
-                # Any failure in half-open goes back to open
-                self._transition_to(CircuitState.OPEN)
-            elif self._state == CircuitState.CLOSED:
-                if self._failure_count >= self.failure_threshold:
-                    self._transition_to(CircuitState.OPEN)
-                    logger.warning(
-                        "Circuit breaker '%s' opened after %d failures: %s",
-                        self.name,
-                        self._failure_count,
-                        exc,
-                    )
+        pass
 
     async def _check_state(self) -> None:
         """Check if call should be allowed."""
-        async with self._lock:
-            self._stats.total_calls += 1
-
-            if self._state == CircuitState.CLOSED:
-                return
-
-            if self._state == CircuitState.OPEN:
-                if self._should_try_half_open():
-                    self._transition_to(CircuitState.HALF_OPEN)
-                else:
-                    self._stats.rejected_calls += 1
-                    raise CircuitBreakerError(
-                        self.name,
-                        state=self._state,
-                        remaining_timeout=self._remaining_timeout(),
-                    )
-
-            if self._state == CircuitState.HALF_OPEN:
-                if self._half_open_calls >= self.half_open_max_calls:
-                    self._stats.rejected_calls += 1
-                    raise CircuitBreakerError(
-                        self.name,
-                        state=self._state,
-                        remaining_timeout=None,
-                    )
-                self._half_open_calls += 1
+        pass
 
     async def __aenter__(self) -> CircuitBreaker:
         """Enter circuit breaker context."""
@@ -298,26 +222,14 @@ class CircuitBreaker:
             ... async def call_api():
             ...     return await api.get("/data")
         """
-
-        @functools.wraps(fn)
-        async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-            async with self:
-                result = await fn(*args, **kwargs)
-            return result
-
-        return wrapper
+        pass
 
     def reset(self) -> None:
         """Reset the circuit breaker to closed state.
 
         Use this for testing or manual intervention.
         """
-        self._state = CircuitState.CLOSED
-        self._failure_count = 0
-        self._success_count = 0
-        self._last_failure_time = None
-        self._half_open_calls = 0
-        logger.info("Circuit breaker '%s' reset to CLOSED", self.name)
+        pass
 
 
 __all__ = [

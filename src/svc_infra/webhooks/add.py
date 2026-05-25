@@ -66,13 +66,7 @@ class RedisOutboxStore(OutboxStore):
         self._prefix = prefix.rstrip(":")
 
     # Redis key helpers -------------------------------------------------
-    @property
-    def _seq_key(self) -> str:
-        return f"{self._prefix}:seq"
 
-    @property
-    def _queue_key(self) -> str:
-        return f"{self._prefix}:queue"
 
     def _msg_key(self, msg_id: int) -> str:
         return f"{self._prefix}:msg:{msg_id}"
@@ -171,9 +165,6 @@ class RedisInboxStore(InboxStore):
     def mark_if_new(self, key: str, ttl_seconds: int = 24 * 3600) -> bool:
         return bool(self._client.set(self._key(key), 1, nx=True, ex=ttl_seconds))
 
-    def purge_expired(self) -> int:
-        # Redis takes care of expirations. We return 0 to satisfy the interface.
-        return 0
 
     def is_marked(self, key: str) -> bool:
         return bool(self._client.exists(self._key(key)))
@@ -225,24 +216,12 @@ def _default_inbox(env: Mapping[str, str]) -> InboxStore:
     return InMemoryInboxStore()
 
 
-def _default_subscriptions() -> InMemoryWebhookSubscriptions:
-    return InMemoryWebhookSubscriptions()
 
 
 def _subscription_lookup(
     subs: InMemoryWebhookSubscriptions,
 ) -> tuple[Callable[[str], str], Callable[[str], str]]:
-    def _get_url(topic: str) -> str:
-        items = subs.get_for_topic(topic)
-        if not items:
-            raise LookupError(f"No webhook subscription for topic '{topic}'")
-        return items[0].url
 
-    def _get_secret(topic: str) -> str:
-        items = subs.get_for_topic(topic)
-        if not items:
-            raise LookupError(f"No webhook subscription for topic '{topic}'")
-        return items[0].secret
 
     return _get_url, _get_secret
 

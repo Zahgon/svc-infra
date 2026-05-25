@@ -48,47 +48,6 @@ def apikey_router():
     r = user_router()
     ApiKey = get_apikey_model()
 
-    @r.post(
-        CREATE_KEY_PATH,
-        response_model=ApiKeyOut,
-        status_code=201,
-        responses={409: CONFLICT},
-        description="Create a new API key. The plaintext key is shown only once, at creation time.",
-    )
-    async def create_key(sess: SqlSessionDep, payload: ApiKeyCreateIn, p: Identity):
-        caller_id: UUID = p.user.id
-        owner_id: UUID = _to_uuid(payload.user_id) if payload.user_id else caller_id
-
-        if owner_id != caller_id and not getattr(p.user, "is_superuser", False):
-            raise HTTPException(403, "forbidden")
-
-        plaintext, prefix, hashed = ApiKey.make_secret()  # type: ignore[attr-defined]
-        expires = (
-            (datetime.now(UTC) + timedelta(hours=payload.ttl_hours)) if payload.ttl_hours else None
-        )
-
-        row = ApiKey(
-            user_id=owner_id,
-            name=payload.name,
-            key_prefix=prefix,
-            key_hash=hashed,
-            scopes=payload.scopes,
-            active=True,
-            expires_at=expires,
-        )
-        sess.add(row)
-        await sess.flush()
-        return ApiKeyOut(
-            id=str(row.id),
-            name=row.name,
-            user_id=str(row.user_id) if row.user_id else None,
-            key=plaintext,  # shown once
-            key_prefix=row.key_prefix,
-            scopes=row.scopes,
-            active=row.active,
-            expires_at=row.expires_at,
-            last_used_at=row.last_used_at,
-        )
 
     @r.get(
         LIST_KEYS_PATH,
@@ -115,52 +74,6 @@ def apikey_router():
             for x in rows
         ]
 
-    @r.post(
-        REVOKE_KEY_PATH,
-        status_code=204,
-        responses={404: NOT_FOUND},
-        description="Revoke an API key",
-    )
-    async def revoke_key(key_id: str, sess: SqlSessionDep, p: Identity):
-        row = await cast("Any", sess).get(ApiKey, key_id)
-        if not row:
-            raise HTTPException(404, "not_found")
 
-        caller_id: UUID = p.user.id
-        if not (getattr(p.user, "is_superuser", False) or row.user_id == caller_id):
-            raise HTTPException(403, "forbidden")
-
-        row.active = False
-        await sess.commit()
-        return  # 204
-
-    @r.delete(
-        DELETE_KEY_PATH,
-        status_code=204,
-        responses={404: NOT_FOUND},
-        description="Delete an API key. If the key is active, you must first revoke it or pass force=true.",
-    )
-    async def delete_key(
-        key_id: str,
-        sess: SqlSessionDep,
-        p: Identity,
-        force: bool = Query(False, description="Allow deleting an active key if True"),
-    ):
-        row = await cast("Any", sess).get(ApiKey, key_id)
-        if not row:
-            return  # 204
-
-        caller_id: UUID = p.user.id
-        if not (getattr(p.user, "is_superuser", False) or row.user_id == caller_id):
-            raise HTTPException(403, "forbidden")
-
-        if row.active and not force and not getattr(p.user, "is_superuser", False):
-            # 400 is already part of DEFAULT_USER via 422/500; if you want explicit 400 doc, add it:
-            # responses={400: ref("ValidationError"), ...}
-            raise HTTPException(400, "key_active; revoke first or pass force=true")
-
-        await sess.delete(row)
-        await sess.commit()
-        return  # 204
 
     return r

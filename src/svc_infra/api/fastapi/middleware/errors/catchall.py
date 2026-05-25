@@ -18,11 +18,6 @@ class CatchAllExceptionMiddleware:
 
         response_started = False
 
-        async def send_wrapper(message):
-            nonlocal response_started
-            if message["type"] == "http.response.start":
-                response_started = True
-            await send(message)
 
         try:
             await self.app(scope, receive, send_wrapper)

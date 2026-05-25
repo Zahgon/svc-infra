@@ -117,19 +117,6 @@ def endpoint(
         ...         return f"value: {value}"
     """
 
-    def decorator(func: F) -> F:
-        config = {
-            "method": method,
-            "path": path,
-            "summary": summary,
-            "description": description,
-            "response_model": response_model,
-            "status_code": status_code,
-        }
-        # Remove None values
-        config = {k: v for k, v in config.items() if v is not None}
-        setattr(func, _ENDPOINT_CONFIG_ATTR, config)
-        return func
 
     return decorator
 
@@ -185,11 +172,6 @@ def websocket_endpoint(
         ...             await asyncio.sleep(interval)
     """
 
-    def decorator(func: F) -> F:
-        config = {"path": path}
-        config = {k: v for k, v in config.items() if v is not None}
-        setattr(func, _WEBSOCKET_ENDPOINT_ATTR, config)
-        return func
 
     return decorator
 
@@ -591,21 +573,7 @@ def _create_exception_handler(
 
     def handle_exception(exc: Exception) -> None:
         """Map exception to FastApiException and raise it."""
-        status, title, detail = map_exception_to_http(exc, custom_handlers)
-
-        try:
-            from svc_infra.exceptions import FastApiException
-
-            raise FastApiException(
-                title=title,
-                detail=detail,
-                status_code=status,
-                code=type(exc).__name__.upper(),
-            ) from exc
-        except ImportError:
-            from fastapi import HTTPException
-
-            raise HTTPException(status_code=status, detail=detail) from exc
+        pass
 
     return handle_exception
 
@@ -666,23 +634,9 @@ def _create_endpoint(
         # For GET, parameters become query params
         if is_async:
 
-            @functools.wraps(method)
-            async def get_endpoint(**kwargs: Any) -> Any:
-                try:
-                    return await method(**kwargs)
-                except Exception as e:
-                    exception_handler(e)
-                    return None  # Never reached
 
         else:
 
-            @functools.wraps(method)
-            async def get_endpoint(**kwargs: Any) -> Any:
-                try:
-                    return method(**kwargs)
-                except Exception as e:
-                    exception_handler(e)
-                    return None
 
         # Preserve signature for FastAPI
         sig = inspect.signature(method)
@@ -696,23 +650,9 @@ def _create_endpoint(
         if request_model:
             if is_async:
 
-                @functools.wraps(method)
-                async def body_endpoint(request: request_model) -> Any:  # type: ignore[valid-type]
-                    try:
-                        return await method(**request.model_dump())  # type: ignore[attr-defined]
-                    except Exception as e:
-                        exception_handler(e)
-                        return None
 
             else:
 
-                @functools.wraps(method)
-                async def body_endpoint(request: request_model) -> Any:  # type: ignore[valid-type]
-                    try:
-                        return method(**request.model_dump())  # type: ignore[attr-defined]
-                    except Exception as e:
-                        exception_handler(e)
-                        return None
 
             return body_endpoint, route_kwargs
 
@@ -720,23 +660,9 @@ def _create_endpoint(
             # No parameters
             if is_async:
 
-                @functools.wraps(method)
-                async def no_param_endpoint() -> Any:
-                    try:
-                        return await method()
-                    except Exception as e:
-                        exception_handler(e)
-                        return None
 
             else:
 
-                @functools.wraps(method)
-                async def no_param_endpoint() -> Any:
-                    try:
-                        return method()
-                    except Exception as e:
-                        exception_handler(e)
-                        return None
 
             return no_param_endpoint, route_kwargs
 
@@ -1021,27 +947,7 @@ def router_from_object_with_websocket(
         @ws_router.websocket(path)
         async def websocket_handler(websocket: Any, _method: Callable = method) -> None:
             """WebSocket handler that streams data from the method."""
-            await websocket.accept()
-            try:
-                # Check if method is async generator
-                result = _method()
-                if hasattr(result, "__anext__"):
-                    # Async generator - stream data
-                    async for data in result:
-                        await websocket.send_json(data)
-                elif hasattr(result, "__next__"):
-                    # Sync generator - stream data
-                    for data in result:
-                        await websocket.send_json(data)
-                else:
-                    # Regular return - send once
-                    if inspect.iscoroutine(result):
-                        result = await result
-                    await websocket.send_json(result)
-            except Exception as e:
-                await websocket.send_json({"error": str(e)})
-            finally:
-                await websocket.close()
+            pass
 
         logger.debug(
             "Created WebSocket %s%s for %s.%s",

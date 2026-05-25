@@ -50,8 +50,6 @@ class ConnectionTokenManager:
     def _encrypt_json(self, value: dict[str, Any]) -> str:
         return self._encrypt(json.dumps(value))
 
-    def _decrypt_json(self, value: str) -> dict[str, Any]:
-        return cast(dict[str, Any], json.loads(self._decrypt(value)))
 
     # ------------------------------------------------------------------
     # Public API
@@ -139,34 +137,7 @@ class ConnectionTokenManager:
         Raises on unexpected DB/network errors so callers can distinguish
         "no token" from "infrastructure failure".
         """
-        row = await self.get(db, connection_id=connection_id, user_id=user_id, provider=provider)
-        if row is None:
-            return None
-
-        now = datetime.now(UTC)
-        expires_at = row.expires_at
-        if expires_at is not None and expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=UTC)
-        needs_refresh = expires_at is not None and expires_at <= now + timedelta(
-            seconds=_REFRESH_AHEAD_SECONDS
-        )
-
-        if needs_refresh and row.refresh_token:
-            row = await self._refresh_token(db, row)
-
-        if row is None:
-            return None
-
-        try:
-            return self._decrypt(row.access_token)
-        except InvalidToken:
-            logger.warning(
-                "get_valid_token: decryption failed for connection_id=%s provider=%s "
-                "(encryption key may have rotated)",
-                connection_id,
-                provider,
-            )
-            return None
+        pass
 
     async def revoke(
         self,
@@ -177,24 +148,7 @@ class ConnectionTokenManager:
         provider: str,
     ) -> None:
         """Revoke the token at the provider (if revoke_url configured) and delete the DB row."""
-        row = await self.get(db, connection_id=connection_id, user_id=user_id, provider=provider)
-        if row is None:
-            return
-
-        if self._registry is not None:
-            prov = self._registry.get(provider)
-            if prov and prov.revoke_url:
-                try:
-                    access_token = self._decrypt(row.access_token)
-                    async with new_async_httpx_client(timeout_seconds=10.0) as client:
-                        await client.post(
-                            prov.revoke_url,
-                            data={"token": access_token, "client_id": prov.client_id},
-                        )
-                except Exception as exc:
-                    logger.warning("Token revocation request failed: %s", exc)
-
-        await self._repo.delete(db, row.id)
+        pass
 
     async def delete_all_for_connection(
         self,
@@ -202,11 +156,7 @@ class ConnectionTokenManager:
         connection_id: UUID,
     ) -> None:
         """Delete all ConnectionToken rows for a connection (used when connection is deleted)."""
-        from sqlalchemy import delete
-
-        stmt = delete(ConnectionToken).where(ConnectionToken.connection_id == connection_id)
-        await db.execute(stmt)
-        await db.flush()
+        pass
 
     async def refresh_expiring_tokens(self, db: AsyncSession) -> int:
         """Refresh all tokens expiring within the next 10 minutes.

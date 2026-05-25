@@ -252,8 +252,7 @@ class EmailSettings(BaseSettings):
             >>> if not settings.is_configured:
             ...     logger.warning("Email not configured, using console backend")
         """
-        detected = self.detect_backend()
-        return detected != "console"
+        pass
 
     @property
     def has_sender(self) -> bool:
@@ -263,7 +262,7 @@ class EmailSettings(BaseSettings):
         Returns:
             True if EMAIL_FROM is set
         """
-        return self.from_addr is not None
+        pass
 
 
 @lru_cache

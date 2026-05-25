@@ -18,7 +18,7 @@ async def svc_infra_cmd_help() -> dict[Any, Any]:
     - Prepares project env without chdir (so we can 'cd' in the command itself).
     - Tries poetry → console script → python -m svc_infra.cli_shim.
     """
-    return cast("dict[Any, Any]", await cli_cmd_help(CLI_PROG))
+    pass
 
 
 # No dedicated 'docs list' function — users can use 'docs --help' to discover topics.
@@ -30,14 +30,7 @@ async def svc_infra_docs_help() -> dict:
     Prepares the project environment and executes from the repo root so
     environment-provided docs directories and local topics are discoverable.
     """
-    root = prepare_env()
-    text = await run_from_root(root, CLI_PROG, ["docs", "--help"])
-    return {
-        "ok": True,
-        "action": "docs_help",
-        "project_root": str(root),
-        "help": text,
-    }
+    pass
 
 
 class Subcommand(str, Enum):
@@ -95,19 +88,7 @@ async def svc_infra_subcmd_help(subcommand: Subcommand) -> dict[Any, Any]:
     Get help text for a specific subcommand of svc-infra CLI.
     (Enum keeps a tight schema; function signature remains simple.)
     """
-    tokens = subcommand.value.split()
-    if len(tokens) == 1:
-        return cast("dict[Any, Any]", await cli_subcmd_help(CLI_PROG, subcommand))
-
-    root = prepare_env()
-    text = await run_from_root(root, CLI_PROG, [*tokens, "--help"])
-    return {
-        "ok": True,
-        "action": "subcommand_help",
-        "subcommand": subcommand.value,
-        "project_root": str(root),
-        "help": text,
-    }
+    pass
 
 
 mcp = mcp_from_functions(

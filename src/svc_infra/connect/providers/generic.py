@@ -107,51 +107,12 @@ def _build_auth0_urls() -> dict[str, str] | None:
     }
 
 
-def _build_keycloak_urls() -> dict[str, str] | None:
-    base = os.getenv("CONNECT_KEYCLOAK_BASE_URL") or os.getenv("KEYCLOAK_BASE_URL")
-    if not base:
-        return None
-    realm = os.getenv("CONNECT_KEYCLOAK_REALM") or os.getenv("KEYCLOAK_REALM", "master")
-    realm_url = f"{base.rstrip('/')}/realms/{realm}"
-    return {
-        "authorize_url": f"{realm_url}/protocol/openid-connect/auth",
-        "token_url": f"{realm_url}/protocol/openid-connect/token",
-        "revoke_url": f"{realm_url}/protocol/openid-connect/revoke",
-        "oidc_discovery_url": realm_url,
-    }
 
 
-def _build_cognito_urls() -> dict[str, str] | None:
-    domain = os.getenv("CONNECT_COGNITO_DOMAIN") or os.getenv("COGNITO_DOMAIN")
-    if not domain:
-        return None
-    domain = domain.strip().rstrip("/")
-    return {
-        "authorize_url": f"https://{domain}/oauth2/authorize",
-        "token_url": f"https://{domain}/oauth2/token",
-        "revoke_url": f"https://{domain}/oauth2/revoke",
-        "oidc_discovery_url": domain,
-    }
 
 
-def _build_zendesk_urls() -> dict[str, str] | None:
-    subdomain = os.getenv("CONNECT_ZENDESK_SUBDOMAIN") or os.getenv("ZENDESK_SUBDOMAIN")
-    if not subdomain:
-        return None
-    return {
-        "authorize_url": f"https://{subdomain}.zendesk.com/oauth/authorizations/new",
-        "token_url": f"https://{subdomain}.zendesk.com/oauth/tokens",
-    }
 
 
-def _build_freshdesk_urls() -> dict[str, str] | None:
-    subdomain = os.getenv("CONNECT_FRESHDESK_SUBDOMAIN") or os.getenv("FRESHDESK_SUBDOMAIN")
-    if not subdomain:
-        return None
-    return {
-        "authorize_url": f"https://{subdomain}.freshdesk.com/login/oauth/authorize",
-        "token_url": f"https://{subdomain}.freshdesk.com/login/oauth/token",
-    }
 
 
 def _build_shopify_urls() -> dict[str, str] | None:

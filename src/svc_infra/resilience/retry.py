@@ -141,55 +141,6 @@ def with_retry(
         retry_on=retry_on,
     )
 
-    def decorator(fn: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[R]]:
-        @functools.wraps(fn)
-        async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-            last_exception: Exception | None = None
-
-            for attempt in range(1, config.max_attempts + 1):
-                try:
-                    return await fn(*args, **kwargs)
-                except config.retry_on as e:
-                    last_exception = e
-
-                    if attempt == config.max_attempts:
-                        # Last attempt failed, raise RetryExhaustedError
-                        logger.warning(
-                            "Retry exhausted after %d attempts for %s: %s",
-                            attempt,
-                            fn.__name__,
-                            e,
-                        )
-                        raise RetryExhaustedError(
-                            f"All {config.max_attempts} retry attempts exhausted",
-                            attempts=attempt,
-                            last_exception=e,
-                        ) from e
-
-                    # Calculate delay and wait
-                    delay = config.calculate_delay(attempt)
-                    logger.debug(
-                        "Retry %d/%d for %s in %.3fs: %s",
-                        attempt,
-                        config.max_attempts,
-                        fn.__name__,
-                        delay,
-                        e,
-                    )
-
-                    if on_retry:
-                        on_retry(attempt, e)
-
-                    await asyncio.sleep(delay)
-
-            # Should never reach here, but satisfy type checker
-            raise RetryExhaustedError(
-                "Retry loop completed without success",
-                attempts=config.max_attempts,
-                last_exception=last_exception,
-            )
-
-        return wrapper
 
     return decorator
 
@@ -231,52 +182,6 @@ def retry_sync(
         retry_on=retry_on,
     )
 
-    def decorator(fn: Callable[P, R]) -> Callable[P, R]:
-        @functools.wraps(fn)
-        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-            last_exception: Exception | None = None
-
-            for attempt in range(1, config.max_attempts + 1):
-                try:
-                    return fn(*args, **kwargs)
-                except config.retry_on as e:
-                    last_exception = e
-
-                    if attempt == config.max_attempts:
-                        logger.warning(
-                            "Retry exhausted after %d attempts for %s: %s",
-                            attempt,
-                            fn.__name__,
-                            e,
-                        )
-                        raise RetryExhaustedError(
-                            f"All {config.max_attempts} retry attempts exhausted",
-                            attempts=attempt,
-                            last_exception=e,
-                        ) from e
-
-                    delay = config.calculate_delay(attempt)
-                    logger.debug(
-                        "Retry %d/%d for %s in %.3fs: %s",
-                        attempt,
-                        config.max_attempts,
-                        fn.__name__,
-                        delay,
-                        e,
-                    )
-
-                    if on_retry:
-                        on_retry(attempt, e)
-
-                    time.sleep(delay)
-
-            raise RetryExhaustedError(
-                "Retry loop completed without success",
-                attempts=config.max_attempts,
-                last_exception=last_exception,
-            )
-
-        return wrapper
 
     return decorator
 

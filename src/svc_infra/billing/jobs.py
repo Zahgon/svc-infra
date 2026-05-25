@@ -22,10 +22,7 @@ async def job_aggregate_daily(
 
     Intended to be called from a scheduler/worker with an AsyncSession created by the host app.
     """
-    svc = AsyncBillingService(session=session, tenant_id=tenant_id)
-    if day_start.tzinfo is None:
-        day_start = day_start.replace(tzinfo=UTC)
-    await svc.aggregate_daily(metric=metric, day_start=day_start)
+    pass
 
 
 async def job_generate_monthly_invoice(
@@ -40,14 +37,7 @@ async def job_generate_monthly_invoice(
     Generate a monthly invoice for a tenant between [period_start, period_end).
     Returns the internal invoice id.
     """
-    svc = AsyncBillingService(session=session, tenant_id=tenant_id)
-    if period_start.tzinfo is None:
-        period_start = period_start.replace(tzinfo=UTC)
-    if period_end.tzinfo is None:
-        period_end = period_end.replace(tzinfo=UTC)
-    return await svc.generate_monthly_invoice(
-        period_start=period_start, period_end=period_end, currency=currency
-    )
+    pass
 
 
 # -------- Job helpers and handlers (scheduler/worker wiring) ---------
@@ -56,38 +46,8 @@ BILLING_AGGREGATE_JOB = "billing.aggregate_daily"
 BILLING_INVOICE_JOB = "billing.generate_monthly_invoice"
 
 
-def enqueue_aggregate_daily(
-    queue: JobQueue,
-    *,
-    tenant_id: str,
-    metric: str,
-    day_start: datetime,
-    delay_seconds: int = 0,
-) -> None:
-    payload = {
-        "tenant_id": tenant_id,
-        "metric": metric,
-        "day_start": day_start.astimezone(UTC).isoformat(),
-    }
-    queue.enqueue(BILLING_AGGREGATE_JOB, payload, delay_seconds=delay_seconds)
 
 
-def enqueue_generate_monthly_invoice(
-    queue: JobQueue,
-    *,
-    tenant_id: str,
-    period_start: datetime,
-    period_end: datetime,
-    currency: str,
-    delay_seconds: int = 0,
-) -> None:
-    payload = {
-        "tenant_id": tenant_id,
-        "period_start": period_start.astimezone(UTC).isoformat(),
-        "period_end": period_end.astimezone(UTC).isoformat(),
-        "currency": currency,
-    }
-    queue.enqueue(BILLING_INVOICE_JOB, payload, delay_seconds=delay_seconds)
 
 
 def make_daily_aggregate_tick(
@@ -102,13 +62,7 @@ def make_daily_aggregate_tick(
     This is a simple helper for local/dev schedulers; it schedules an aggregate
     for the UTC day of ``when`` (or now). Call repeatedly via a scheduler.
     """
-
-    async def _tick():
-        ts = (when or datetime.now(UTC)).astimezone(UTC)
-        day_start = ts.replace(hour=0, minute=0, second=0, microsecond=0)
-        enqueue_aggregate_daily(queue, tenant_id=tenant_id, metric=metric, day_start=day_start)
-
-    return _tick
+    pass
 
 
 def make_billing_job_handler(
@@ -202,30 +156,4 @@ def add_billing_jobs(
     jobs: list of dicts with shape {"name": "aggregate", "tenant_id": ..., "metric": ..., "interval_seconds": 86400}
           or {"name": "invoice", "tenant_id": ..., "period_start": ISO, "period_end": ISO, "currency": ..., "interval_seconds": 2592000}
     """
-
-    for j in jobs:
-        name = j.get("name")
-        interval = int(j.get("interval_seconds", 86400))
-        if name == "aggregate":
-            tenant_id = j["tenant_id"]
-            metric = j["metric"]
-
-            async def _tick_fn(tid=tenant_id, m=metric):
-                # Enqueue for the current UTC day
-                now = datetime.now(UTC)
-                day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-                enqueue_aggregate_daily(queue, tenant_id=tid, metric=m, day_start=day_start)
-
-            scheduler.add_task(f"billing.aggregate.{tenant_id}.{metric}", interval, _tick_fn)
-        elif name == "invoice":
-            tenant_id = j["tenant_id"]
-            currency = j["currency"]
-            pstart = datetime.fromisoformat(j["period_start"]).astimezone(UTC)
-            pend = datetime.fromisoformat(j["period_end"]).astimezone(UTC)
-
-            async def _tick_inv(tid=tenant_id, cs=currency, ps=pstart, pe=pend):
-                enqueue_generate_monthly_invoice(
-                    queue, tenant_id=tid, period_start=ps, period_end=pe, currency=cs
-                )
-
-            scheduler.add_task(f"billing.invoice.{tenant_id}", interval, _tick_inv)
+    pass

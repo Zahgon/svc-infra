@@ -99,27 +99,7 @@ def add_cache(
         return lambda: None
 
     # Define lifecycle handlers
-    async def _startup():
-        _setup_cache(url=eff_url, prefix=eff_prefix, version=eff_version)
-        try:
-            await _wait_ready(timeout=readiness_timeout or DEFAULT_READINESS_TIMEOUT)
-        except Exception:
-            # Bubble up to fail fast on startup; tests and prod prefer visibility
-            logger.exception("Cache readiness probe failed during startup")
-            raise
-        # Expose cache instance for convenience
-        if expose_state and hasattr(app, "state"):
-            try:
-                setattr(app.state, state_key, _instance())
-            except Exception:
-                logger.debug("Unable to expose cache instance on app.state", exc_info=True)
 
-    async def _shutdown():
-        try:
-            await _shutdown_cache()
-        except Exception:
-            # Best-effort; shutdown should not crash the app
-            logger.debug("Cache shutdown encountered errors (ignored)", exc_info=True)
 
     # Register event handlers when supported
     register_ok = False

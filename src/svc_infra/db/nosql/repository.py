@@ -117,20 +117,6 @@ class NoSqlRepository:
                 d["id"] = _id
         return d
 
-    async def list(
-        self,
-        db,
-        *,
-        limit: int,
-        offset: int,
-        sort: builtins.list[tuple[str, int]] | None = None,
-        filter: dict[str, Any] | None = None,
-    ) -> builtins.list[dict[str, Any]]:
-        filt = self._merge_and(self._alive_filter(), filter)
-        cursor = db[self.collection_name].find(filt).skip(offset).limit(limit)
-        if sort:
-            cursor = cursor.sort(sort)
-        return [self._public_doc(doc) async for doc in cursor]
 
     async def count(self, db, *, filter: dict[str, Any] | None = None) -> int:
         filt = self._merge_and(self._alive_filter(), filter)

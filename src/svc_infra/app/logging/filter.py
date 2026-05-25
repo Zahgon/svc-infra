@@ -34,9 +34,6 @@ class _DropPathsFilter(logging.Filter):
         super().__init__()
         self._paths = tuple(paths)
 
-    def filter(self, record: logging.LogRecord) -> bool:
-        # Return False to DROP the record.
-        return not _is_metrics_like(record, self._paths)
 
 
 def filter_logs_for_paths(

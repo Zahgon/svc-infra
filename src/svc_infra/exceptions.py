@@ -51,8 +51,7 @@ def log_exception(
             log_exception(logger, "Failed to process request", e)
             # Handle gracefully or re-raise
     """
-    log_func = getattr(logger, level.lower(), logger.warning)
-    log_func(f"{msg}: {type(exc).__name__}: {exc}", exc_info=include_traceback)
+    pass
 
 
 # =============================================================================

@@ -50,10 +50,6 @@ class WorkerRunner:
             # exiting loop
             pass
 
-    def start(self) -> asyncio.Task:
-        if self._task is None or self._task.done():
-            self._task = asyncio.create_task(self._loop())
-        return self._task
 
     async def stop(self, *, grace_seconds: float = 10.0) -> None:
         self._stopping.set()

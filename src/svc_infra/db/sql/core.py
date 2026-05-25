@@ -42,69 +42,9 @@ def init_alembic(
     Returns:
         Path to the created migrations directory.
     """
-    root = prepare_env()
-    root.mkdir(parents=True, exist_ok=True)
-
-    migrations_dir = root / script_location
-    versions_dir = migrations_dir / "versions"
-
-    alembic_ini = root / "alembic.ini"
-    sqlalchemy_url = os.getenv("SQL_URL", "")
-    dialect_name = make_url(sqlalchemy_url).get_backend_name() if sqlalchemy_url else ""
-    ini_contents = ALEMBIC_INI_TEMPLATE.format(
-        script_location=script_location,
-        sqlalchemy_url=sqlalchemy_url,
-        dialect_name=dialect_name,
-    )
-    if alembic_ini.exists() and not overwrite:
-        pass
-    else:
-        alembic_ini.write_text(ini_contents, encoding="utf-8")
-
-    migrations_dir.mkdir(parents=True, exist_ok=True)
-    versions_dir.mkdir(parents=True, exist_ok=True)
-
-    script_template = migrations_dir / "script.py.mako"
-    need_template_write = overwrite or not script_template.exists()
-    if not need_template_write and script_template.exists():
-        try:
-            current = script_template.read_text(encoding="utf-8")
-            if ("${upgrades" not in current) or ("${downgrades" not in current):
-                need_template_write = True
-        except Exception:
-            need_template_write = True
-
-    if need_template_write:
-        script_template.write_text(ALEMBIC_SCRIPT_TEMPLATE, encoding="utf-8")
-
-    pkgs = list(discover_packages or [])
-
-    # ---- Auto-detect async from SQL_URL (falls back to sync if unknown)
-    try:
-        from sqlalchemy.engine import make_url as _make_url
-
-        database_url = get_database_url_from_env(required=False)
-        async_db = bool(database_url and is_async_url(_make_url(database_url)))
-    except Exception:
-        async_db = False
-
-    env_py_text = render_env_py(pkgs, async_db=async_db)
-    env_path = migrations_dir / "env.py"
-    if env_path.exists() and not overwrite:
-        try:
-            existing = env_path.read_text(encoding="utf-8")
-            if "DISCOVER_PACKAGES:" not in existing:
-                env_path.write_text(env_py_text, encoding="utf-8")
-        except Exception:
-            env_path.write_text(env_py_text, encoding="utf-8")
-    else:
-        env_path.write_text(env_py_text, encoding="utf-8")
-
-    return migrations_dir
+    pass
 
 
-def _ensure_db_at_head(cfg: Config) -> None:
-    ensure_db_at_head(cfg)
 
 
 def revision(
@@ -127,31 +67,7 @@ def revision(
         - SQL_URL must be set in the environment.
         - Model discovery is automatic (prefers ModelBase.metadata).
     """
-    root = prepare_env()
-    cfg = build_alembic_config(root)
-    repair_alembic_state_if_needed(cfg)
-
-    if autogenerate and ensure_head_before_autogenerate:
-        if not (cfg.get_main_option("sqlalchemy.url") or os.getenv("SQL_URL")):
-            raise RuntimeError("SQL_URL is not set.")
-        _ensure_db_at_head(cfg)
-
-    command.revision(
-        cfg,
-        message=message,
-        autogenerate=autogenerate,
-        head=head or "head",
-        branch_label=branch_label,
-        version_path=version_path,
-        sql=sql,
-    )
-    return {
-        "ok": True,
-        "action": "revision",
-        "project_root": str(root),
-        "message": message,
-        "autogenerate": autogenerate,
-    }
+    pass
 
 
 def upgrade(
@@ -188,16 +104,7 @@ def downgrade(
     Args:
         revision_target: Target revision identifier or relative step (e.g. "-1").
     """
-    root = prepare_env()
-    cfg = build_alembic_config(root)
-    repair_alembic_state_if_needed(cfg)
-    command.downgrade(cfg, revision_target)
-    return {
-        "ok": True,
-        "action": "downgrade",
-        "project_root": str(root),
-        "target": revision_target,
-    }
+    pass
 
 
 def current(
@@ -206,19 +113,7 @@ def current(
     database_url: str | None = None,
 ) -> dict:
     """Print the current database revision(s)."""
-    root = prepare_env()
-    cfg = build_alembic_config(root)
-    repair_alembic_state_if_needed(cfg)
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        command.current(cfg, verbose=verbose)
-    return {
-        "ok": True,
-        "action": "current",
-        "project_root": str(root),
-        "verbose": verbose,
-        "stdout": buf.getvalue(),
-    }
+    pass
 
 
 def history(
@@ -227,19 +122,7 @@ def history(
     database_url: str | None = None,
 ) -> dict:
     """Show the migration history for this project."""
-    root = prepare_env()
-    cfg = build_alembic_config(root)
-    repair_alembic_state_if_needed(cfg)
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        command.history(cfg, verbose=verbose)
-    return {
-        "ok": True,
-        "action": "history",
-        "project_root": str(root),
-        "verbose": verbose,
-        "stdout": buf.getvalue(),
-    }
+    pass
 
 
 def stamp(
@@ -248,16 +131,7 @@ def stamp(
     database_url: str | None = None,
 ) -> dict:
     """Set the current database revision without running migrations. Useful for marking an existing database as up-to-date."""
-    root = prepare_env()
-    cfg = build_alembic_config(root)
-    repair_alembic_state_if_needed(cfg)
-    command.stamp(cfg, revision_target)
-    return {
-        "ok": True,
-        "action": "stamp",
-        "project_root": str(root),
-        "target": revision_target,
-    }
+    pass
 
 
 def merge_heads(
@@ -266,15 +140,7 @@ def merge_heads(
     database_url: str | None = None,
 ) -> dict:
     """Create a merge revision that joins multiple migration heads."""
-    root = prepare_env()
-    cfg = build_alembic_config(root)
-    command.merge(cfg, "heads", message=message)
-    return {
-        "ok": True,
-        "action": "merge_heads",
-        "project_root": str(root),
-        "message": message,
-    }
+    pass
 
 
 # ---------- High-level convenience API ----------
@@ -317,63 +183,7 @@ def setup_and_migrate(
 
     Auto-detects async vs. sync from SQL_URL.
     """
-    resolved_url = database_url or get_database_url_from_env(required=True)
-    root = prepare_env()
-    if create_db_if_missing and resolved_url:
-        ensure_database_exists(resolved_url)
-
-    mig_dir = init_alembic(
-        discover_packages=discover_packages,
-        overwrite=overwrite_scaffold,
-    )
-    versions_dir = mig_dir / "versions"
-    alembic_ini = root / "alembic.ini"
-
-    cfg = build_alembic_config(project_root=root)
-    repair_alembic_state_if_needed(cfg)
-
-    created_initial = False
-    created_followup = False
-    upgraded = False
-
-    try:
-        upgrade()
-        upgraded = True
-    except Exception:
-        pass
-
-    def _has_revisions() -> bool:
-        return any(versions_dir.glob("*.py"))
-
-    if not _has_revisions():
-        revision(
-            message=initial_message,
-            autogenerate=True,
-            ensure_head_before_autogenerate=True,
-        )
-        created_initial = True
-        upgrade()
-        upgraded = True
-    elif create_followup_revision:
-        revision(
-            message=followup_message,
-            autogenerate=True,
-            ensure_head_before_autogenerate=True,
-        )
-        created_followup = True
-        upgrade()
-        upgraded = True
-
-    return {
-        "ok": True,
-        "action": "setup_and_migrate",
-        "project_root": str(root),
-        "migrations_dir": str(mig_dir),
-        "alembic_ini": str(alembic_ini),
-        "created_initial_revision": created_initial,
-        "created_followup_revision": created_followup,
-        "upgraded": upgraded,
-    }
+    pass
 
 
 __all__ = [

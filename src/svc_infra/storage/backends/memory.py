@@ -203,11 +203,7 @@ class MemoryBackend:
             >>> stats = backend.get_stats()
             >>> print(f"Files: {stats['file_count']}, Size: {stats['total_size']}")
         """
-        return {
-            "file_count": len(self._storage),
-            "total_size": self._get_total_size(),
-            "max_size": self.max_size,
-        }
+        pass
 
 
 __all__ = ["MemoryBackend"]

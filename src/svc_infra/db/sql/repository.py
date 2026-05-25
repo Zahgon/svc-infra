@@ -63,23 +63,6 @@ class SqlRepository:
 
     # basic ops
 
-    async def list(
-        self,
-        session: AsyncSession,
-        *,
-        limit: int,
-        offset: int,
-        order_by: Sequence[Any] | None = None,
-        where: Sequence[Any] | None = None,
-    ) -> Sequence[Any]:
-        stmt = self._base_select()
-        if where:
-            stmt = stmt.where(and_(*where))
-        stmt = stmt.limit(limit).offset(offset)
-        if order_by:
-            stmt = stmt.order_by(*order_by)
-        result = (await session.execute(stmt)).scalars().all()
-        return list(result)
 
     async def count(self, session: AsyncSession, *, where: Sequence[Any] | None = None) -> int:
         base = self._base_select()

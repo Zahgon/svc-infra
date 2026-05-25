@@ -44,11 +44,11 @@ class WebhookDispatcher:
             topic: The event topic (e.g. ``"orders/create"``, ``"products/update"``).
             handler: Async callable receiving a ``WebhookEventOut``.
         """
-        self._handlers.setdefault(topic, []).append(handler)
+        pass
 
     def on_any(self, handler: EventHandler) -> None:
         """Register a catch-all handler invoked for every verified event."""
-        self._catch_all.append(handler)
+        pass
 
     async def handle(self, adapter: CommerceProvider, event: WebhookEventIn) -> WebhookEventOut:
         """Verify, parse, and dispatch a webhook event.
@@ -62,48 +62,7 @@ class WebhookDispatcher:
         Raises:
             RuntimeError: If signature verification fails.
         """
-        parsed = await adapter.verify_and_parse_webhook(event)
-        parsed.received_at = parsed.received_at or datetime.now(UTC)
-
-        logger.info(
-            "commerce.webhook.received",
-            extra={
-                "provider": parsed.provider,
-                "topic": parsed.topic,
-                "resource_id": parsed.resource_id,
-                "verified": parsed.verified,
-            },
-        )
-
-        # Dispatch to topic-specific handlers
-        topic_handlers = self._handlers.get(parsed.topic, [])
-        for handler in topic_handlers:
-            try:
-                await handler(parsed)
-            except Exception:
-                logger.exception(
-                    "commerce.webhook.handler_error",
-                    extra={
-                        "provider": parsed.provider,
-                        "topic": parsed.topic,
-                        "resource_id": parsed.resource_id,
-                    },
-                )
-
-        # Dispatch to catch-all handlers
-        for handler in self._catch_all:
-            try:
-                await handler(parsed)
-            except Exception:
-                logger.exception(
-                    "commerce.webhook.catchall_error",
-                    extra={
-                        "provider": parsed.provider,
-                        "topic": parsed.topic,
-                    },
-                )
-
-        return parsed
+        pass
 
     async def replay(
         self,
@@ -111,19 +70,9 @@ class WebhookDispatcher:
         events: list[WebhookEventIn],
     ) -> list[WebhookEventOut]:
         """Re-dispatch a batch of stored events. Useful for recovery."""
-        results: list[WebhookEventOut] = []
-        for event in events:
-            try:
-                result = await self.handle(adapter, event)
-                results.append(result)
-            except Exception:
-                logger.exception(
-                    "commerce.webhook.replay_error",
-                    extra={"provider": event.provider, "topic": event.topic},
-                )
-        return results
+        pass
 
     @property
     def registered_topics(self) -> list[str]:
         """Return all topics with at least one handler."""
-        return sorted(self._handlers)
+        pass

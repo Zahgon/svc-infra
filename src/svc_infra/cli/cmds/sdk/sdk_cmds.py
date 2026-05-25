@@ -7,8 +7,6 @@ import typer
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="Generate SDKs from OpenAPI.")
 
 
-def _echo(cmd: list[str]):
-    typer.echo("$ " + " ".join(cmd))
 
 
 def _parse_bool(val: str | bool | None, default: bool = True) -> bool:
@@ -31,19 +29,7 @@ def sdk_ts(
     dry_run: str = typer.Option("true", help="Print commands instead of running (true/false)"),
 ):
     """Generate a TypeScript SDK (openapi-typescript-codegen as default)."""
-    cmd = [
-        "npx",
-        "openapi-typescript-codegen",
-        "--input",
-        openapi,
-        "--output",
-        outdir,
-    ]
-    if _parse_bool(dry_run, True):
-        _echo(cmd)
-        return
-    subprocess.check_call(cmd)
-    typer.secho(f"TS SDK generated → {outdir}", fg=typer.colors.GREEN)
+    pass
 
 
 @app.command("py")
@@ -54,25 +40,7 @@ def sdk_py(
     dry_run: str = typer.Option("true", help="Print commands instead of running (true/false)"),
 ):
     """Generate a Python SDK via openapi-generator-cli with "python" generator."""
-    cmd = [
-        "npx",
-        "-y",
-        "@openapitools/openapi-generator-cli",
-        "generate",
-        "-i",
-        openapi,
-        "-g",
-        "python",
-        "-o",
-        outdir,
-        "--additional-properties",
-        f"packageName={package_name}",
-    ]
-    if _parse_bool(dry_run, True):
-        _echo(cmd)
-        return
-    subprocess.check_call(cmd)
-    typer.secho(f"Python SDK generated → {outdir}", fg=typer.colors.GREEN)
+    pass
 
 
 @app.command("postman")
@@ -82,20 +50,7 @@ def sdk_postman(
     dry_run: str = typer.Option("true", help="Print commands instead of running (true/false)"),
 ):
     """Convert OpenAPI to a Postman collection via openapi-to-postmanv2."""
-    cmd = [
-        "npx",
-        "-y",
-        "openapi-to-postmanv2",
-        "-s",
-        openapi,
-        "-o",
-        out,
-    ]
-    if _parse_bool(dry_run, True):
-        _echo(cmd)
-        return
-    subprocess.check_call(cmd)
-    typer.secho(f"Postman collection generated → {out}", fg=typer.colors.GREEN)
+    pass
 
 
 def register(root: typer.Typer):

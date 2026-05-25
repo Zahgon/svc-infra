@@ -86,8 +86,7 @@ class BaseLoader(ABC):
             ...     print(f"Loaded: {content.source}")
             ...     process(content)
         """
-        for content in await self.load():
-            yield content
+        pass
 
     def load_sync(self) -> list[LoadedContent]:
         """Synchronous wrapper for load().
@@ -133,10 +132,7 @@ class BaseLoader(ABC):
         Raises:
             The original exception if on_error="raise".
         """
-        if self.on_error == "raise":
-            raise error
-        else:
-            logger.warning(f"Skipping {context}: {error}")
+        pass
 
     def __repr__(self) -> str:
         """Return string representation of the loader."""

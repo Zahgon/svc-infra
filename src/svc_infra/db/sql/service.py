@@ -25,8 +25,6 @@ class SqlService:
     async def pre_update(self, data: dict[str, Any]) -> dict[str, Any]:
         return data
 
-    async def list(self, session: AsyncSession, *, limit: int, offset: int, order_by=None):
-        return await self.repo.list(session, limit=limit, offset=offset, order_by=order_by)
 
     async def count(self, session: AsyncSession) -> int:
         return await self.repo.count(session)

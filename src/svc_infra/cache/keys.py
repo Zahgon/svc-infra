@@ -30,13 +30,6 @@ def create_tags_function(tags_param):
 
     if callable(tags_param):
 
-        def _callable_tags(*args, **kwargs):
-            try:
-                result = tags_param(*args, **kwargs)
-                return list(result) if result is not None else []
-            except Exception as e:
-                logger.warning(f"Tags function failed: {e}")
-                return []
 
         return _callable_tags
 
@@ -53,36 +46,6 @@ def build_key_variants_renderer(template: str) -> Callable[..., list[str]]:
     """
     namespace = _alias() or ""
 
-    def _get_variants(**kwargs) -> list[str]:
-        try:
-            rendered_key = template.format(**kwargs)
-            rendered_key = validate_cache_key(rendered_key)
-        except (KeyError, ValueError) as e:
-            logger.warning(f"Failed to render cache key template '{template}': {e}")
-            return []
-
-        variants = []
-
-        # With namespace prefix
-        if namespace and not rendered_key.startswith(f"{namespace}:"):
-            with_namespace = f"{namespace}:{rendered_key}"
-            variants.append(with_namespace)
-
-        # Without namespace prefix (fallback)
-        if not namespace or not rendered_key.startswith(f"{namespace}:"):
-            variants.append(rendered_key)
-        elif namespace and rendered_key.startswith(f"{namespace}:"):
-            without_namespace = rendered_key[len(namespace) + 1 :]
-            if without_namespace:
-                variants.append(without_namespace)
-
-        # Remove duplicates while preserving order
-        unique_variants = []
-        for variant in variants:
-            if variant and variant not in unique_variants:
-                unique_variants.append(variant)
-
-        return unique_variants
 
     return _get_variants
 

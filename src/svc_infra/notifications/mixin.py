@@ -42,17 +42,17 @@ class NotificationMixin:
     @declared_attr
     def id(cls) -> Mapped[UUID]:
         """Primary key."""
-        return mapped_column(GUID(), primary_key=True)
+        pass
 
     @declared_attr
     def user_id(cls) -> Mapped[UUID]:
         """Target user for this notification."""
-        return mapped_column(GUID(), nullable=False, index=True)
+        pass
 
     @declared_attr
     def type(cls) -> Mapped[str]:
         """Notification type (e.g., 'workspace_invite', 'budget_warning')."""
-        return mapped_column(String(100), nullable=False, index=True)
+        pass
 
     @declared_attr
     def title(cls) -> Mapped[str]:
@@ -67,23 +67,19 @@ class NotificationMixin:
     @declared_attr
     def data(cls) -> Mapped[dict]:
         """Arbitrary JSON data for the notification."""
-        return mapped_column(JSONB, nullable=False, server_default="{}")
+        pass
 
     @declared_attr
     def action_url(cls) -> Mapped[str | None]:
         """URL to navigate when notification is clicked."""
-        return mapped_column(String(500), nullable=True)
+        pass
 
     @declared_attr
     def read_at(cls) -> Mapped[datetime | None]:
         """Timestamp when notification was read (null if unread)."""
-        return mapped_column(DateTime(timezone=True), nullable=True)
+        pass
 
     @declared_attr
     def created_at(cls) -> Mapped[datetime]:
         """Timestamp when notification was created."""
-        return mapped_column(
-            DateTime(timezone=True),
-            nullable=False,
-            server_default=func.now(),
-        )
+        pass

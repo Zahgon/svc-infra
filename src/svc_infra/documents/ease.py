@@ -129,9 +129,7 @@ class DocumentManager:
             >>> with open("file.pdf", "wb") as f:
             ...     f.write(file_data)
         """
-        from .storage import download_document
-
-        return await download_document(self.storage, document_id)
+        pass
 
     def get(self, document_id: str) -> Document | None:
         """
@@ -193,9 +191,7 @@ class DocumentManager:
             >>> # Paginated
             >>> docs = manager.list("user_123", limit=20, offset=20)
         """
-        from .storage import list_documents
-
-        return list_documents(user_id, limit, offset)
+        pass
 
 
 def easy_documents(storage: StorageBackend | None = None) -> DocumentManager:

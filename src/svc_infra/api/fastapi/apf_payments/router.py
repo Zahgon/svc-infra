@@ -162,17 +162,6 @@ def build_payments_routers(prefix: str = "/payments") -> list[DualAPIRouter]:
     prot = protected_router(prefix=prefix)
 
     # ===== Customers =====
-    @user.post(
-        "/customers",
-        response_model=CustomerOut,
-        name="payments_upsert_customer",
-        dependencies=[Depends(require_idempotency_key)],
-        tags=["Customers"],
-    )
-    async def upsert_customer(data: CustomerUpsertIn, svc: PaymentsService = Depends(get_service)):
-        out = await svc.ensure_customer(data)
-        await svc.session.flush()
-        return out
 
     # ===== Payment Intents (create) =====
     @user.post(
@@ -239,45 +228,6 @@ def build_payments_routers(prefix: str = "/payments") -> list[DualAPIRouter]:
         await svc.session.flush()
         return out
 
-    @prot.get(
-        "/transactions",
-        response_model=Paginated[TransactionRow],
-        name="payments_list_transactions",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Transactions"],
-    )
-    async def list_transactions(svc: PaymentsService = Depends(get_service)):
-        from sqlalchemy import select
-
-        from svc_infra.apf_payments.models import LedgerEntry
-
-        rows = (await svc.session.execute(select(LedgerEntry))).scalars().all()
-        rows_sorted = sort_by(rows, key=lambda e: e.ts, desc=True)
-
-        ctx = use_pagination()
-        window, next_cursor = cursor_window(
-            rows_sorted,
-            cursor=ctx.cursor,
-            limit=ctx.limit,
-            key=lambda e: int(e.ts.timestamp()),
-            descending=True,
-        )
-
-        items = [
-            TransactionRow(
-                id=e.id,
-                ts=e.ts.isoformat(),
-                type=_tx_kind(e.kind),
-                amount=int(e.amount),
-                currency=e.currency,
-                status=e.status,
-                provider=e.provider,
-                provider_ref=e.provider_ref or "",
-                user_id=e.user_id,
-            )
-            for e in window
-        ]
-        return ctx.wrap(items, next_cursor=next_cursor)
 
     routers.append(prot)
 
@@ -299,75 +249,9 @@ def build_payments_routers(prefix: str = "/payments") -> list[DualAPIRouter]:
         return JSONResponse(out)
 
     # ===== Payment Methods (attach/list/detach/default/get/update/delete alias) =====
-    @user.post(
-        "/methods/attach",
-        response_model=PaymentMethodOut,
-        name="payments_attach_method",
-        status_code=status.HTTP_201_CREATED,
-        dependencies=[Depends(require_idempotency_key)],
-        tags=["Payment Methods"],
-    )
-    async def attach_method(
-        data: PaymentMethodAttachIn, svc: PaymentsService = Depends(get_service)
-    ):
-        out = await svc.attach_payment_method(data)
-        await svc.session.flush()
-        return out
 
-    @prot.get(
-        "/methods",
-        response_model=Paginated[PaymentMethodOut],
-        name="payments_list_methods",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Payment Methods"],
-    )
-    async def list_methods(
-        customer_provider_id: str,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        methods = await svc.list_payment_methods(customer_provider_id)
-        methods_sorted = sort_by(
-            sort_by(methods, key=lambda m: m.provider_method_id or "", desc=False),
-            key=lambda m: m.is_default,
-            desc=True,
-        )
-        ctx = use_pagination()
-        window, next_cursor = cursor_window(
-            methods_sorted,
-            cursor=ctx.cursor,
-            limit=ctx.limit,
-            key=lambda m: m.provider_method_id or "",
-            descending=False,
-        )
-        return ctx.wrap(window, next_cursor=next_cursor)
 
-    @prot.post(
-        "/methods/{provider_method_id}/detach",
-        name="payments_detach_method",
-        response_model=PaymentMethodOut,
-        dependencies=[Depends(require_idempotency_key)],
-        tags=["Payment Methods"],
-    )
-    async def detach_method(provider_method_id: str, svc: PaymentsService = Depends(get_service)):
-        out = await svc.detach_payment_method(provider_method_id)
-        await svc.session.flush()
-        return out
 
-    @prot.post(
-        "/methods/{provider_method_id}/default",
-        name="payments_set_default_method",
-        response_model=PaymentMethodOut,  # ADD
-        dependencies=[Depends(require_idempotency_key)],
-        tags=["Payment Methods"],
-    )
-    async def set_default_method(
-        provider_method_id: str,
-        customer_provider_id: str,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        out = await svc.set_default_payment_method(customer_provider_id, provider_method_id)
-        await svc.session.flush()
-        return out
 
     # PRODUCTS/PRICES
     @svc.post(
@@ -515,18 +399,6 @@ def build_payments_routers(prefix: str = "/payments") -> list[DualAPIRouter]:
         return await svc.get_intent(provider_intent_id)
 
     # STATEMENTS (rollup)
-    @prot.get(
-        "/statements/daily",
-        response_model=list[StatementRow],
-        name="payments_daily_statements",
-        tags=["Statements"],
-    )
-    async def daily_statements(
-        date_from: str | None = None,
-        date_to: str | None = None,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        return await svc.daily_statements_rollup(date_from, date_to)
 
     # ===== Intents: capture & list =====
     @prot.post(
@@ -545,110 +417,13 @@ def build_payments_routers(prefix: str = "/payments") -> list[DualAPIRouter]:
         await svc.session.flush()
         return out
 
-    @prot.get(
-        "/intents",
-        response_model=Paginated[IntentOut],
-        name="payments_list_intents",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Payment Intents"],
-    )
-    async def list_intents_endpoint(
-        customer_provider_id: str | None = None,
-        status: str | None = None,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        ctx = use_pagination()
-        items, next_cursor = await svc.list_intents(
-            IntentListFilter(
-                customer_provider_id=customer_provider_id,
-                status=status,
-                limit=ctx.limit,
-                cursor=ctx.cursor,
-            )
-        )
-        return ctx.wrap(items, next_cursor=next_cursor)
 
     # ===== Invoices: lines/list/get/preview =====
-    @prot.post(
-        "/invoices/{provider_invoice_id}/lines",
-        name="payments_add_invoice_line_item",
-        status_code=status.HTTP_201_CREATED,
-        response_model=InvoiceOut,
-        dependencies=[Depends(require_idempotency_key)],
-        tags=["Invoices"],
-    )
-    async def add_invoice_line(
-        provider_invoice_id: str,
-        data: InvoiceLineItemIn,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        out = await svc.add_invoice_line_item(provider_invoice_id, data)
-        await svc.session.flush()
-        return out
 
-    @prot.get(
-        "/invoices",
-        response_model=Paginated[InvoiceOut],
-        name="payments_list_invoices",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Invoices"],
-    )
-    async def list_invoices_endpoint(
-        customer_provider_id: str | None = None,
-        status: str | None = None,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        ctx = use_pagination()
-        items, next_cursor = await svc.list_invoices(
-            InvoicesListFilter(
-                customer_provider_id=customer_provider_id,
-                status=status,
-                limit=ctx.limit,
-                cursor=ctx.cursor,
-            )
-        )
-        return ctx.wrap(items, next_cursor=next_cursor)
 
-    @prot.get(
-        "/invoices/{provider_invoice_id}",
-        response_model=InvoiceOut,
-        name="payments_get_invoice",
-        tags=["Invoices"],
-    )
-    async def get_invoice_endpoint(
-        provider_invoice_id: str, svc: PaymentsService = Depends(get_service)
-    ):
-        return await svc.get_invoice(provider_invoice_id)
 
-    @prot.post(
-        "/invoices/preview",
-        response_model=InvoiceOut,
-        name="payments_preview_invoice",
-        dependencies=[Depends(require_idempotency_key)],
-        tags=["Invoices"],
-    )
-    async def preview_invoice_endpoint(
-        customer_provider_id: str,
-        subscription_id: str | None = None,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        return await svc.preview_invoice(customer_provider_id, subscription_id)
 
     # ===== Metered usage =====
-    @prot.post(
-        "/usage_records",
-        name="payments_create_usage_record",
-        status_code=status.HTTP_201_CREATED,
-        dependencies=[Depends(require_idempotency_key)],
-        response_model=UsageRecordOut,
-        tags=["Usage Records"],
-    )
-    async def create_usage_record_endpoint(
-        data: UsageRecordIn, svc: PaymentsService = Depends(get_service)
-    ):
-        out = await svc.create_usage_record(data)
-        await svc.session.flush()
-        return out
 
     # ===== Setup Intents (off-session readiness) =====
     @prot.post(
@@ -693,20 +468,6 @@ def build_payments_routers(prefix: str = "/payments") -> list[DualAPIRouter]:
         return await svc.get_setup_intent(provider_setup_intent_id)
 
     # ===== 3DS/SCA resume (post-action) =====
-    @prot.post(
-        "/intents/{provider_intent_id}/resume",
-        name="payments_resume_intent",
-        response_model=IntentOut,
-        dependencies=[Depends(require_idempotency_key)],
-        tags=["Payment Intents"],
-    )
-    async def resume_intent(
-        provider_intent_id: str,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        out = await svc.resume_intent_after_action(provider_intent_id)
-        await svc.session.flush()
-        return out
 
     # ===== Disputes =====
     @prot.get(
@@ -752,14 +513,6 @@ def build_payments_routers(prefix: str = "/payments") -> list[DualAPIRouter]:
         return out
 
     # ===== Balance & Payouts =====
-    @prot.get(
-        "/balance",
-        name="payments_get_balance",
-        response_model=BalanceSnapshotOut,
-        tags=["Balance"],
-    )
-    async def get_balance(svc: PaymentsService = Depends(get_service)):
-        return await svc.get_balance_snapshot()
 
     @prot.get(
         "/payouts",
@@ -801,273 +554,29 @@ def build_payments_routers(prefix: str = "/payments") -> list[DualAPIRouter]:
         return {"replayed": count}
 
     # ===== Customers: list/get =====
-    @prot.get(
-        "/customers",
-        response_model=Paginated[CustomerOut],
-        name="payments_list_customers",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Customers"],
-    )
-    async def list_customers_endpoint(
-        provider: str | None = None,
-        user_id: str | None = None,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        ctx = use_pagination()
-        items, next_cursor = await svc.list_customers(
-            CustomersListFilter(
-                provider=provider, user_id=user_id, limit=ctx.limit, cursor=ctx.cursor
-            )
-        )
-        return ctx.wrap(items, next_cursor=next_cursor)
 
-    @prot.get(
-        "/customers/{provider_customer_id}",
-        response_model=CustomerOut,
-        name="payments_get_customer",
-        tags=["Customers"],
-    )
-    async def get_customer_endpoint(
-        provider_customer_id: str, svc: PaymentsService = Depends(get_service)
-    ):
-        return await svc.get_customer(provider_customer_id)
 
     # ===== Payment Methods: get/update =====
-    @prot.get(
-        "/methods/{provider_method_id}",
-        response_model=PaymentMethodOut,
-        name="payments_get_method",
-        tags=["Payment Methods"],
-    )
-    async def get_method(provider_method_id: str, svc: PaymentsService = Depends(get_service)):
-        return await svc.get_payment_method(provider_method_id)
 
-    @prot.post(
-        "/methods/{provider_method_id}",
-        response_model=PaymentMethodOut,
-        name="payments_update_method",
-        dependencies=[Depends(require_idempotency_key)],
-        tags=["Payment Methods"],
-    )
-    async def update_method(
-        provider_method_id: str,
-        data: PaymentMethodUpdateIn,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        out = await svc.update_payment_method(provider_method_id, data)
-        await svc.session.flush()
-        return out
 
     # ===== Products: get/list/update (archive via active=False) =====
-    @svc.get(
-        "/products/{provider_product_id}",
-        response_model=ProductOut,
-        name="payments_get_product",
-        tags=["Products"],
-    )
-    async def get_product_endpoint(
-        provider_product_id: str, svc: PaymentsService = Depends(get_service)
-    ):
-        return await svc.get_product(provider_product_id)
 
-    @prot.get(
-        "/products",
-        response_model=Paginated[ProductOut],
-        name="payments_list_products",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Products"],
-    )
-    async def list_products_endpoint(
-        active: bool | None = None,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        ctx = use_pagination()
-        items, next_cursor = await svc.list_products(
-            active=active, limit=ctx.limit, cursor=ctx.cursor
-        )
-        return ctx.wrap(items, next_cursor=next_cursor)
 
-    @svc.post(
-        "/products/{provider_product_id}",
-        response_model=ProductOut,
-        name="payments_update_product",
-        dependencies=[Depends(require_idempotency_key)],
-        tags=["Products"],
-    )
-    async def update_product_endpoint(
-        provider_product_id: str,
-        data: ProductUpdateIn,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        out = await svc.update_product(provider_product_id, data)
-        await svc.session.flush()
-        return out
 
     # ===== Prices: get/list/update (active toggle) =====
-    @prot.get(
-        "/prices/{provider_price_id}",
-        response_model=PriceOut,
-        name="payments_get_price",
-        tags=["Prices"],
-    )
-    async def get_price_endpoint(
-        provider_price_id: str, svc: PaymentsService = Depends(get_service)
-    ):
-        return await svc.get_price(provider_price_id)
 
-    @prot.get(
-        "/prices",
-        response_model=Paginated[PriceOut],
-        name="payments_list_prices",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Prices"],
-    )
-    async def list_prices_endpoint(
-        provider_product_id: str | None = None,
-        active: bool | None = None,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        ctx = use_pagination()
-        items, next_cursor = await svc.list_prices(
-            provider_product_id=provider_product_id,
-            active=active,
-            limit=ctx.limit,
-            cursor=ctx.cursor,
-        )
-        return ctx.wrap(items, next_cursor=next_cursor)
 
-    @svc.post(
-        "/prices/{provider_price_id}",
-        response_model=PriceOut,
-        name="payments_update_price",
-        dependencies=[Depends(require_idempotency_key)],
-        tags=["Prices"],
-    )
-    async def update_price_endpoint(
-        provider_price_id: str,
-        data: PriceUpdateIn,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        out = await svc.update_price(provider_price_id, data)
-        await svc.session.flush()
-        return out
 
     # ===== Subscriptions: get/list =====
-    @prot.get(
-        "/subscriptions/{provider_subscription_id}",
-        response_model=SubscriptionOut,
-        name="payments_get_subscription",
-        tags=["Subscriptions"],
-    )
-    async def get_subscription_endpoint(
-        provider_subscription_id: str, svc: PaymentsService = Depends(get_service)
-    ):
-        return await svc.get_subscription(provider_subscription_id)
 
-    @prot.get(
-        "/subscriptions",
-        response_model=Paginated[SubscriptionOut],
-        name="payments_list_subscriptions",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Subscriptions"],
-    )
-    async def list_subscriptions_endpoint(
-        customer_provider_id: str | None = None,
-        status: str | None = None,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        ctx = use_pagination()
-        items, next_cursor = await svc.list_subscriptions(
-            customer_provider_id=customer_provider_id,
-            status=status,
-            limit=ctx.limit,
-            cursor=ctx.cursor,
-        )
-        return ctx.wrap(items, next_cursor=next_cursor)
 
     # ===== Invoices: list line items =====
-    @prot.get(
-        "/invoices/{provider_invoice_id}/lines",
-        response_model=Paginated[InvoiceLineItemOut],
-        name="payments_list_invoice_line_items",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Invoices"],
-    )
-    async def list_invoice_lines_endpoint(
-        provider_invoice_id: str,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        ctx = use_pagination()
-        items, next_cursor = await svc.list_invoice_line_items(
-            provider_invoice_id, limit=ctx.limit, cursor=ctx.cursor
-        )
-        return ctx.wrap(items, next_cursor=next_cursor)
 
     # ===== Refunds: list/get =====
-    @prot.get(
-        "/refunds",
-        response_model=Paginated[RefundOut],
-        name="payments_list_refunds",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Refunds"],
-    )
-    async def list_refunds_endpoint(
-        provider_payment_intent_id: str | None = None,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        ctx = use_pagination()
-        items, next_cursor = await svc.list_refunds(
-            provider_payment_intent_id=provider_payment_intent_id,
-            limit=ctx.limit,
-            cursor=ctx.cursor,
-        )
-        return ctx.wrap(items, next_cursor=next_cursor)
 
-    @prot.get(
-        "/refunds/{provider_refund_id}",
-        response_model=RefundOut,
-        name="payments_get_refund",
-        tags=["Refunds"],
-    )
-    async def get_refund_endpoint(
-        provider_refund_id: str, svc: PaymentsService = Depends(get_service)
-    ):
-        return await svc.get_refund(provider_refund_id)
 
     # ===== Usage Records: list/get =====
-    @prot.get(
-        "/usage_records",
-        response_model=Paginated[UsageRecordOut],
-        name="payments_list_usage_records",
-        dependencies=[Depends(cursor_pager(default_limit=50, max_limit=200))],
-        tags=["Usage Records"],
-    )
-    async def list_usage_records_endpoint(
-        subscription_item: str | None = None,
-        provider_price_id: str | None = None,
-        svc: PaymentsService = Depends(get_service),
-    ):
-        ctx = use_pagination()
-        items, next_cursor = await svc.list_usage_records(
-            UsageRecordListFilter(
-                subscription_item=subscription_item,
-                provider_price_id=provider_price_id,
-                limit=ctx.limit,
-                cursor=ctx.cursor,
-            )
-        )
-        return ctx.wrap(items, next_cursor=next_cursor)
 
-    @prot.get(
-        "/usage_records/{usage_record_id}",
-        response_model=UsageRecordOut,
-        name="payments_get_usage_record",
-        tags=["Usage Records"],
-    )
-    async def get_usage_record_endpoint(
-        usage_record_id: str, svc: PaymentsService = Depends(get_service)
-    ):
-        return await svc.get_usage_record(usage_record_id)
 
     # --- Canonical: remove local alias/association (non-destructive) ---
     @prot.delete(
@@ -1084,9 +593,7 @@ def build_payments_routers(prefix: str = "/payments") -> list[DualAPIRouter]:
         This does **not** delete the underlying payment method at the provider.
         Equivalent to `detach_payment_method`.
         """
-        out = await svc.detach_payment_method(alias_id)
-        await svc.session.flush()
-        return out
+        pass
 
     routers.append(svc)
     routers.append(pub)

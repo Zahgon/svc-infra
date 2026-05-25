@@ -107,8 +107,7 @@ class NotificationService:
         Args:
             channel: Channel instance to register.
         """
-        self._channels[channel.name] = channel
-        logger.info(f"Registered notification channel: {channel.name}")
+        pass
 
     async def notify(
         self,
@@ -135,57 +134,7 @@ class NotificationService:
         Returns:
             UUID of the created notification (always generated, even for ephemeral).
         """
-        channels = channels or ["in_app"]
-        data = data or {}
-
-        # Only create database record if in_app channel is requested
-        # Other channels (email, push, realtime) are ephemeral and don't need storage
-        notification_id: UUID = uuid4()
-        if "in_app" in channels:
-            async with self.session_factory() as session:
-                notification = self.model(
-                    id=notification_id,
-                    user_id=user_id,
-                    type=type,
-                    title=title,
-                    body=body,
-                    data=data,
-                    action_url=action_url,
-                )
-                session.add(notification)
-                await session.commit()
-            logger.debug(f"Created notification {notification_id} for user {user_id}")
-        else:
-            logger.debug(
-                f"Ephemeral notification {notification_id} for user {user_id} (no db record)"
-            )
-
-        # Deliver to channels (fire-and-forget, don't fail if delivery fails)
-        for channel_name in channels:
-            channel = self._channels.get(channel_name)
-            if not channel:
-                logger.warning(f"Channel '{channel_name}' not registered")
-                continue
-
-            try:
-                if await channel.is_available():
-                    success = await channel.deliver(
-                        user_id=user_id,
-                        notification_id=notification_id,
-                        type=type,
-                        title=title,
-                        body=body,
-                        data=data,
-                        action_url=action_url,
-                    )
-                    if success:
-                        logger.debug(f"Delivered to channel '{channel_name}'")
-                else:
-                    logger.debug(f"Channel '{channel_name}' not available")
-            except Exception as e:
-                logger.warning(f"Channel '{channel_name}' delivery failed: {e}")
-
-        return notification_id
+        pass
 
     async def notify_many(
         self,
@@ -211,19 +160,7 @@ class NotificationService:
         Returns:
             List of created notification UUIDs.
         """
-        notification_ids = []
-        for user_id in user_ids:
-            notification_id = await self.notify(
-                user_id=user_id,
-                type=type,
-                title=title,
-                body=body,
-                data=data,
-                action_url=action_url,
-                channels=channels,
-            )
-            notification_ids.append(notification_id)
-        return notification_ids
+        pass
 
     async def list_for_user(
         self,
@@ -243,39 +180,7 @@ class NotificationService:
         Returns:
             Tuple of (notifications, total_count, unread_count).
         """
-        async with self.session_factory() as session:
-            # Base query
-            base = select(self.model).where(self.model.user_id == user_id)
-
-            # Unread filter
-            if unread_only:
-                base = base.where(self.model.read_at.is_(None))
-
-            # Get items
-            query = base.order_by(self.model.created_at.desc()).limit(limit).offset(offset)
-            result = await session.execute(query)
-            items = list(result.scalars().all())
-
-            # Get total count
-            count_query = select(func.count()).select_from(
-                select(self.model).where(self.model.user_id == user_id).subquery()
-            )
-            total = (await session.execute(count_query)).scalar() or 0
-
-            # Get unread count
-            unread_query = select(func.count()).select_from(
-                select(self.model)
-                .where(
-                    and_(
-                        self.model.user_id == user_id,
-                        self.model.read_at.is_(None),
-                    )
-                )
-                .subquery()
-            )
-            unread = (await session.execute(unread_query)).scalar() or 0
-
-            return items, total, unread
+        pass
 
     async def mark_read(self, notification_id: UUID, user_id: UUID) -> bool:
         """Mark a notification as read.
@@ -287,20 +192,7 @@ class NotificationService:
         Returns:
             True if notification was updated, False if not found.
         """
-        async with self.session_factory() as session:
-            query = (
-                update(self.model)
-                .where(
-                    and_(
-                        self.model.id == notification_id,
-                        self.model.user_id == user_id,
-                    )
-                )
-                .values(read_at=datetime.now(UTC))
-            )
-            result = cast(CursorResult[Any], await session.execute(query))
-            await session.commit()
-            return result.rowcount > 0
+        pass
 
     async def mark_all_read(self, user_id: UUID) -> int:
         """Mark all notifications as read for a user.
@@ -311,20 +203,7 @@ class NotificationService:
         Returns:
             Number of notifications marked as read.
         """
-        async with self.session_factory() as session:
-            query = (
-                update(self.model)
-                .where(
-                    and_(
-                        self.model.user_id == user_id,
-                        self.model.read_at.is_(None),
-                    )
-                )
-                .values(read_at=datetime.now(UTC))
-            )
-            result = cast(CursorResult[Any], await session.execute(query))
-            await session.commit()
-            return result.rowcount
+        pass
 
     async def get_unread_count(self, user_id: UUID) -> int:
         """Get count of unread notifications.
@@ -335,15 +214,7 @@ class NotificationService:
         Returns:
             Number of unread notifications.
         """
-        async with self.session_factory() as session:
-            query = select(func.count()).where(
-                and_(
-                    self.model.user_id == user_id,
-                    self.model.read_at.is_(None),
-                )
-            )
-            result = await session.execute(query)
-            return result.scalar() or 0
+        pass
 
     async def get(self, notification_id: UUID, user_id: UUID | None = None) -> Any | None:
         """Get a single notification by ID.
@@ -400,8 +271,4 @@ class NotificationService:
         Returns:
             Number of notifications deleted.
         """
-        async with self.session_factory() as session:
-            query = delete_stmt(self.model).where(self.model.user_id == user_id)
-            result = cast(CursorResult[Any], await session.execute(query))
-            await session.commit()
-            return result.rowcount
+        pass

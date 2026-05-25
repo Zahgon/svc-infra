@@ -29,28 +29,14 @@ def add_docs(
     """
 
     # OpenAPI JSON route
-    async def openapi_handler() -> JSONResponse:
-        return JSONResponse(app.openapi())
 
     app.add_api_route(openapi_url, openapi_handler, methods=["GET"], include_in_schema=False)
 
     # Swagger UI route
-    async def swagger_ui(request: Request) -> HTMLResponse:
-        resp = get_swagger_ui_html(openapi_url=openapi_url, title="API Docs")
-        theme = request.query_params.get("theme")
-        if theme == "dark":
-            return _with_dark_mode(resp)
-        return resp
 
     app.add_api_route(swagger_url, swagger_ui, methods=["GET"], include_in_schema=False)
 
     # Redoc route
-    async def redoc_ui(request: Request) -> HTMLResponse:
-        resp = get_redoc_html(openapi_url=openapi_url, title="API ReDoc")
-        theme = request.query_params.get("theme")
-        if theme == "dark":
-            return _with_dark_mode(resp)
-        return resp
 
     app.add_api_route(redoc_url, redoc_ui, methods=["GET"], include_in_schema=False)
 
@@ -58,11 +44,6 @@ def add_docs(
     if export_openapi_to:
         export_path = Path(export_openapi_to)
 
-        async def _export_docs() -> None:
-            # Startup export
-            spec = app.openapi()
-            export_path.parent.mkdir(parents=True, exist_ok=True)
-            export_path.write_text(json.dumps(spec, indent=2))
 
         app.add_event_handler("startup", _export_docs)
 
@@ -78,27 +59,6 @@ def add_docs(
         if landing_path in existing_paths:
             landing_path = "/_docs"
 
-        async def _landing() -> HTMLResponse:
-            cards: list[CardSpec] = []
-            # Root docs card using the provided paths
-            cards.append(
-                CardSpec(
-                    tag="",
-                    docs=DocTargets(swagger=swagger_url, redoc=redoc_url, openapi_json=openapi_url),
-                )
-            )
-            # Scoped docs (if any were registered via add_prefixed_docs)
-            for scope, swagger, redoc, openapi_json, _title in DOC_SCOPES:
-                cards.append(
-                    CardSpec(
-                        tag=scope.strip("/"),
-                        docs=DocTargets(swagger=swagger, redoc=redoc, openapi_json=openapi_json),
-                    )
-                )
-            html = render_index_html(
-                service_name=app.title or "API", release=app.version or "", cards=cards
-            )
-            return HTMLResponse(html)
 
         app.add_api_route(landing_path, _landing, methods=["GET"], include_in_schema=False)
 
@@ -145,19 +105,7 @@ def add_sdk_generation_stub(
     Provide `on_generate()` to run generation (e.g., openapi-generator). This is a stub only; we
     don't ship a hard dependency. If `on_generate` is provided, we expose `/_docs/generate-sdk`.
     """
-    from svc_infra.api.fastapi.dual.public import public_router
-
-    if not on_generate:
-        return
-
-    router = public_router(prefix="/_docs", include_in_schema=False)
-
-    @router.post("/generate-sdk")
-    async def _generate() -> dict:
-        on_generate()
-        return {"status": "ok"}
-
-    app.include_router(router)
+    pass
 
 
 __all__ = ["add_docs", "add_sdk_generation_stub"]

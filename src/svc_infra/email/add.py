@@ -75,20 +75,6 @@ def add_email(
     # Get existing lifespan or create new one
     existing_lifespan = getattr(app.router, "lifespan_context", None)
 
-    @asynccontextmanager
-    async def email_lifespan(app: FastAPI):
-        # Startup
-        logger.info(f"Email backend initialized: {backend.provider_name}")
-
-        # Call existing lifespan if present
-        if existing_lifespan is not None:
-            async with existing_lifespan(app):
-                yield
-        else:
-            yield
-
-        # Shutdown
-        logger.info("Email backend shutdown")
 
     # Replace lifespan
     app.router.lifespan_context = email_lifespan
@@ -111,12 +97,7 @@ def get_email_from_request(request: Request) -> EmailBackend:
     Raises:
         ConfigurationError: If email not configured via add_email()
     """
-    email: EmailBackend | None = getattr(request.app.state, "email", None)
-    if email is None:
-        raise ConfigurationError(
-            "Email backend not configured. Call add_email(app) during startup."
-        )
-    return email
+    pass
 
 
 def get_email() -> EmailBackend:
@@ -275,20 +256,6 @@ def add_sender(
     # Get existing lifespan or create new one
     existing_lifespan = getattr(app.router, "lifespan_context", None)
 
-    @asynccontextmanager
-    async def email_lifespan(app: FastAPI):
-        # Startup
-        logger.info(f"Email sender initialized: {backend.provider_name}")
-
-        # Call existing lifespan if present
-        if existing_lifespan is not None:
-            async with existing_lifespan(app):
-                yield
-        else:
-            yield
-
-        # Shutdown
-        logger.info("Email sender shutdown")
 
     # Replace lifespan
     app.router.lifespan_context = email_lifespan

@@ -304,83 +304,8 @@ class SESBackend:
         Returns:
             EmailResult with message ID and status
         """
-        from email.mime.application import MIMEApplication
-        from email.mime.multipart import MIMEMultipart
-        from email.mime.text import MIMEText
-
-        try:
-            import aioboto3
-        except ImportError:
-            logger.warning("aioboto3 not installed, falling back to sync")
-            return await asyncio.to_thread(self._send_raw_sync, message)
-
-        from_addr = message.from_addr or self.from_addr
-        if not from_addr:
-            raise ConfigurationError("No sender address configured")
-
-        # Build MIME message
-        mime_msg = MIMEMultipart("mixed")
-        mime_msg["From"] = from_addr
-        mime_msg["Subject"] = message.subject
-
-        to_list = message.to if isinstance(message.to, list) else [message.to]
-        mime_msg["To"] = ", ".join(to_list)
-
-        if message.cc:
-            mime_msg["Cc"] = ", ".join(message.cc)
-
-        if message.reply_to:
-            mime_msg["Reply-To"] = message.reply_to
-
-        # Add body
-        body_part = MIMEMultipart("alternative")
-        if message.text:
-            body_part.attach(MIMEText(message.text, "plain", "utf-8"))
-        if message.html:
-            body_part.attach(MIMEText(message.html, "html", "utf-8"))
-        mime_msg.attach(body_part)
-
-        # Add attachments
-        if message.attachments:
-            for att in message.attachments:
-                part = MIMEApplication(att.content)
-                part.add_header(
-                    "Content-Disposition",
-                    "attachment",
-                    filename=att.filename,
-                )
-                if att.content_id:
-                    part["Content-ID"] = f"<{att.content_id}>"
-                mime_msg.attach(part)
-
-        # Send via SES
-        session = aioboto3.Session()
-        async with session.client("sesv2", **self._get_boto3_kwargs()) as client:
-            response = await client.send_email(
-                FromEmailAddress=from_addr,
-                Destination={
-                    "ToAddresses": to_list,
-                    **({"CcAddresses": message.cc} if message.cc else {}),
-                    **({"BccAddresses": message.bcc} if message.bcc else {}),
-                },
-                Content={
-                    "Raw": {
-                        "Data": mime_msg.as_bytes(),
-                    }
-                },
-                **(
-                    {"ConfigurationSetName": self.configuration_set}
-                    if self.configuration_set
-                    else {}
-                ),
-            )
-
-            return EmailResult(
-                message_id=response.get("MessageId", ""),
-                provider=self.provider_name,
-                status=EmailStatus.SENT,
-            )
+        pass
 
     def _send_raw_sync(self, message: EmailMessage) -> EmailResult:
         """Sync version of send_raw."""
-        return asyncio.get_event_loop().run_until_complete(self.send_raw(message))
+        pass

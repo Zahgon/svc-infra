@@ -49,52 +49,9 @@ class HIBPClient:
             headers={"User-Agent": self.user_agent},
         )
 
-    def _get_cached(self, prefix: str) -> str | None:
-        now = time.time()
-        ent = self._cache.get(prefix)
-        if ent and ent.expires_at > now:
-            return ent.body
-        return None
 
-    def _set_cache(self, prefix: str, body: str) -> None:
-        self._cache[prefix] = CacheEntry(body=body, expires_at=time.time() + self.ttl_seconds)
 
-    def range_query(self, prefix: str) -> str:
-        cached = self._get_cached(prefix)
-        if cached is not None:
-            return cached
-        url = f"{self.base_url}/range/{prefix}"
-        resp = self._http.get(url)
-        resp.raise_for_status()
-        body = resp.text
-        self._set_cache(prefix, body)
-        return body
 
-    def is_breached(self, password: str) -> bool:
-        full = sha1_hex(password)
-        prefix, suffix = full[:5], full[5:]
-        try:
-            body = self.range_query(prefix)
-        except Exception as e:
-            # Fail-open: if HIBP unavailable, do not block users.
-            logger.warning("HIBP password check failed (fail-open): %s", e)
-            return False
-
-        for line in body.splitlines():
-            # Lines formatted as "SUFFIX:COUNT"
-            if not line:
-                continue
-            parts = line.split(":")
-            if len(parts) != 2:
-                continue
-            sfx = parts[0].strip().upper()
-            if sfx == suffix:
-                # Count > 0 implies breached
-                try:
-                    return int(parts[1].strip()) > 0
-                except ValueError:
-                    return True
-        return False
 
 
 __all__ = ["HIBPClient", "sha1_hex"]

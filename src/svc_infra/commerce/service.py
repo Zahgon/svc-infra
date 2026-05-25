@@ -49,32 +49,11 @@ class _ProductOps:
     def __init__(self, adapter: CommerceProvider) -> None:
         self._a = adapter
 
-    async def list(
-        self,
-        *,
-        status: str | None = None,
-        product_type: str | None = None,
-        vendor: str | None = None,
-        limit: int = 50,
-        cursor: str | None = None,
-    ) -> tuple[list[Product], str | None]:
-        f = ProductListFilter(
-            status=status,  # type: ignore[arg-type]
-            product_type=product_type,
-            vendor=vendor,
-            limit=limit,
-            cursor=cursor,
-        )
-        logger.debug("commerce.products.list", extra={"filter": f.model_dump(exclude_none=True)})
-        return await self._a.list_products(f)
 
     async def get(self, provider_id: str) -> Product:
         logger.debug("commerce.products.get", extra={"provider_id": provider_id})
         return await self._a.get_product(provider_id)
 
-    async def upsert(self, data: ProductUpsertIn) -> Product:
-        logger.debug("commerce.products.upsert", extra={"title": data.title})
-        return await self._a.upsert_product(data)
 
     async def delete(self, provider_id: str) -> None:
         logger.debug("commerce.products.delete", extra={"provider_id": provider_id})
@@ -94,15 +73,6 @@ class _InventoryOps:
         )
         return await self._a.get_inventory(provider_variant_id)
 
-    async def adjust(self, data: InventoryAdjustIn) -> InventoryLevel:
-        logger.debug(
-            "commerce.inventory.adjust",
-            extra={
-                "provider_variant_id": data.provider_variant_id,
-                "adjustment": data.adjustment,
-            },
-        )
-        return await self._a.adjust_inventory(data)
 
 
 class _OrderOps:
@@ -111,24 +81,6 @@ class _OrderOps:
     def __init__(self, adapter: CommerceProvider) -> None:
         self._a = adapter
 
-    async def list(
-        self,
-        *,
-        status: str | None = None,
-        financial_status: str | None = None,
-        fulfillment_status: str | None = None,
-        limit: int = 50,
-        cursor: str | None = None,
-    ) -> tuple[list[Order], str | None]:
-        f = OrderListFilter(
-            status=status,  # type: ignore[arg-type]
-            financial_status=financial_status,  # type: ignore[arg-type]
-            fulfillment_status=fulfillment_status,  # type: ignore[arg-type]
-            limit=limit,
-            cursor=cursor,
-        )
-        logger.debug("commerce.orders.list", extra={"filter": f.model_dump(exclude_none=True)})
-        return await self._a.list_orders(f)
 
     async def get(self, provider_id: str) -> Order:
         logger.debug("commerce.orders.get", extra={"provider_id": provider_id})
@@ -170,9 +122,6 @@ class _CustomerOps:
         logger.debug("commerce.customers.get", extra={"provider_id": provider_id})
         return await self._a.get_customer(provider_id)
 
-    async def upsert(self, data: CustomerUpsertIn) -> Customer:
-        logger.debug("commerce.customers.upsert", extra={"email": data.email})
-        return await self._a.upsert_customer(data)
 
 
 # ---------------------------------------------------------------------------
@@ -226,12 +175,12 @@ class CommerceService:
         provider: str | None = None,
     ) -> CommerceService:
         """Create a service using the provider registry + env-based settings."""
-        return cls(provider_name=provider)
+        pass
 
     @property
     def provider_name(self) -> str:
         """Return the name of the underlying provider."""
-        return self._adapter.name
+        pass
 
     async def verify_webhook(self, event: WebhookEventIn) -> WebhookEventOut:
         """Verify and parse a webhook using the underlying provider."""
@@ -250,8 +199,4 @@ class CommerceService:
         params: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         """Pass-through to the provider's escape-hatch raw request."""
-        logger.debug(
-            "commerce.raw_request",
-            extra={"method": method, "path": path},
-        )
-        return await self._adapter.raw_request(method, path, json=json, params=params)
+        pass

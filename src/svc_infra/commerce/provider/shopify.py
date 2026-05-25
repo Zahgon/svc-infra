@@ -201,10 +201,7 @@ class ShopifyAdapter:
         For REST endpoints that return pagination via ``page_info`` query param.
         This is a simplified version; real implementation would parse Link headers.
         """
-        # Shopify REST returns no explicit cursor in JSON body.
-        # Pagination is via Link headers, but since we use _request() that returns
-        # the JSON body, we handle cursor via query params externally.
-        return None
+        pass
 
     # --- Products -----------------------------------------------------------
 
@@ -227,39 +224,6 @@ class ShopifyAdapter:
         data = await self._request("GET", f"/products/{provider_id}.json")
         return self._map_product(data["product"])
 
-    async def upsert_product(self, data: ProductUpsertIn) -> Product:
-        body: dict[str, Any] = {
-            "product": {
-                "title": data.title,
-                "body_html": data.body_html,
-                "vendor": data.vendor,
-                "product_type": data.product_type,
-                "status": data.status.value if data.status else "active",
-                "tags": ", ".join(data.tags) if data.tags else "",
-            }
-        }
-        if data.variants:
-            body["product"]["variants"] = [
-                {
-                    "title": v.title,
-                    "sku": v.sku,
-                    "price": str(v.price.amount / 100) if v.price else None,
-                    "compare_at_price": (
-                        str(v.compare_at_price.amount / 100) if v.compare_at_price else None
-                    ),
-                    "weight": v.weight,
-                    "weight_unit": v.weight_unit,
-                    "barcode": v.barcode,
-                    "requires_shipping": v.requires_shipping,
-                    "taxable": v.taxable,
-                }
-                for v in data.variants
-            ]
-        if data.images:
-            body["product"]["images"] = [{"src": url} for url in data.images]
-
-        resp = await self._request("POST", "/products.json", json=body)
-        return self._map_product(resp["product"])
 
     async def delete_product(self, provider_id: str) -> None:
         await self._request("DELETE", f"/products/{provider_id}.json")
@@ -333,43 +297,9 @@ class ShopifyAdapter:
             updated_at=_parse_dt(lv.get("updated_at")),
         )
 
-    async def adjust_inventory(self, data: InventoryAdjustIn) -> InventoryLevel:
-        body = {
-            "inventory_item_id": int(data.provider_variant_id),
-            "available_adjustment": data.adjustment,
-        }
-        if data.location_id:
-            body["location_id"] = int(data.location_id)
-
-        resp = await self._request("POST", "/inventory_levels/adjust.json", json=body)
-        lv = resp.get("inventory_level", {})
-        return InventoryLevel(
-            provider_variant_id=str(lv.get("inventory_item_id", data.provider_variant_id)),
-            location_id=str(lv["location_id"]) if lv.get("location_id") else None,
-            available=lv.get("available", 0),
-            updated_at=_parse_dt(lv.get("updated_at")),
-        )
 
     # --- Orders -------------------------------------------------------------
 
-    async def list_orders(self, f: OrderListFilter) -> tuple[list[Order], str | None]:
-        params: dict[str, Any] = {"limit": f.limit}
-        if f.status:
-            params["status"] = f.status.value
-        if f.financial_status:
-            params["financial_status"] = f.financial_status.value
-        if f.fulfillment_status:
-            params["fulfillment_status"] = f.fulfillment_status.value
-        if f.created_at_min:
-            params["created_at_min"] = f.created_at_min.isoformat()
-        if f.created_at_max:
-            params["created_at_max"] = f.created_at_max.isoformat()
-        if f.cursor:
-            params["page_info"] = f.cursor
-
-        data = await self._request("GET", "/orders.json", params=params)
-        orders = [self._map_order(o) for o in data.get("orders", [])]
-        return orders, None
 
     async def get_order(self, provider_id: str) -> Order:
         data = await self._request("GET", f"/orders/{provider_id}.json")
@@ -505,34 +435,6 @@ class ShopifyAdapter:
             return None
         return self._map_customer(data.get("customer", {}))
 
-    async def upsert_customer(self, data: CustomerUpsertIn) -> Customer:
-        # Search for existing customer by email
-        search_data = await self._request(
-            "GET",
-            "/customers/search.json",
-            params={"query": f"email:{data.email}"},
-        )
-        existing = search_data.get("customers", [])
-
-        body: dict[str, Any] = {
-            "customer": {
-                "email": data.email,
-                "first_name": data.first_name,
-                "last_name": data.last_name,
-                "phone": data.phone,
-                "tags": ", ".join(data.tags) if data.tags else "",
-            }
-        }
-        if data.default_address:
-            body["customer"]["addresses"] = [data.default_address.model_dump(exclude_none=True)]
-
-        if existing:
-            cid = existing[0]["id"]
-            resp = await self._request("PUT", f"/customers/{cid}.json", json=body)
-        else:
-            resp = await self._request("POST", "/customers.json", json=body)
-
-        return self._map_customer(resp["customer"])
 
     def _map_customer(self, raw: dict[str, Any]) -> Customer:
         """Map Shopify customer JSON to normalised Customer model."""
@@ -610,12 +512,3 @@ class ShopifyAdapter:
 
     # --- Raw / escape hatch -------------------------------------------------
 
-    async def raw_request(
-        self,
-        method: str,
-        path: str,
-        *,
-        json: dict[str, Any] | None = None,
-        params: dict[str, str] | None = None,
-    ) -> dict[str, Any]:
-        return await self._request(method, path, json=json, params=params)

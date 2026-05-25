@@ -244,13 +244,6 @@ def RequireWSScopes(*needed: str):
         router = DualAPIRouter(dependencies=[RequireWSScopes("chat:read", "chat:write")])
     """
 
-    async def _guard(principal: WSIdentity) -> WSPrincipal:
-        if not set(needed).issubset(set(principal.scopes or [])):
-            raise WebSocketException(
-                code=status.WS_1008_POLICY_VIOLATION,
-                reason="Insufficient scope",
-            )
-        return principal
 
     return Depends(_guard)
 
@@ -262,12 +255,5 @@ def RequireWSAnyScope(*candidates: str):
         router = DualAPIRouter(dependencies=[RequireWSAnyScope("admin", "moderator")])
     """
 
-    async def _guard(principal: WSIdentity) -> WSPrincipal:
-        if not set(principal.scopes or []) & set(candidates):
-            raise WebSocketException(
-                code=status.WS_1008_POLICY_VIOLATION,
-                reason="Insufficient scope",
-            )
-        return principal
 
     return Depends(_guard)

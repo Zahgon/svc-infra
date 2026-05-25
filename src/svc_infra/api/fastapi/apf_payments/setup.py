@@ -60,15 +60,6 @@ def add_payments(
         )
 
     # Store the startup function to be called by lifespan if needed
-    async def _payments_startup_check():
-        try:
-            reg = get_provider_registry()
-            adapter = reg.get()  # default provider
-            # Try a cheap call (Stripe: read account or key balance; we just access .name)
-            _ = adapter.name
-        except Exception as e:
-            # Log loud; don't crash the whole app by default
-            logger.warning(f"[payments] Provider adapter not ready: {e}")
 
     # Add to app state for potential lifespan usage
     if not hasattr(app.state, "startup_events"):

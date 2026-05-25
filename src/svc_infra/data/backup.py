@@ -47,10 +47,5 @@ def make_backup_verification_job(
     If on_report is provided, it will be invoked with the report.
     """
 
-    def _job() -> BackupHealthReport:
-        rep = checker()
-        if on_report:
-            on_report(rep)
-        return rep
 
     return _job

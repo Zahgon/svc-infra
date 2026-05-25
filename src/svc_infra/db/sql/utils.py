@@ -392,14 +392,6 @@ def _ensure_ssl_default(u: URL) -> URL:
         return u.set(query={**u.query, "sslmode": mode})
 
 
-def _ensure_ssl_default_async(u: URL) -> URL:
-    backend = (u.get_backend_name() or "").lower()
-    if backend in ("postgresql", "postgres"):
-        # asyncpg prefers 'ssl=true' via SQLAlchemy param; if already present, keep it
-        if any(k in u.query for k in ("ssl", "sslmode", "sslrootcert", "sslcert", "sslkey")):
-            return u
-        return u.set(query={**u.query, "ssl": "true"})
-    return u
 
 
 def _certifi_ca() -> str | None:
@@ -894,18 +886,6 @@ def repair_alembic_state_if_needed(cfg: Config) -> None:
             try:
                 async with eng.begin() as conn:
                     # Do sync-y inspector / SQL via run_sync
-                    def _check_and_maybe_drop(sync_conn):
-                        insp = inspect(sync_conn)
-                        if not insp.has_table("alembic_version"):
-                            return
-                        rows = list(
-                            sync_conn.execute(
-                                text("SELECT version_num FROM alembic_version")
-                            ).fetchall()
-                        )
-                        missing = any((ver not in local_ids) for (ver,) in rows)
-                        if missing:
-                            sync_conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
 
                     await conn.run_sync(_check_and_maybe_drop)
             finally:

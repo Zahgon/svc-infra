@@ -42,4 +42,4 @@ class ConnectSettings(BaseSettings):
 
     def allowed_hosts(self) -> list[str]:
         """Parse connect_redirect_allow_hosts into a list of host strings."""
-        return [h.strip() for h in self.connect_redirect_allow_hosts.split(",") if h.strip()]
+        pass

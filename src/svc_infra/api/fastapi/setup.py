@@ -108,26 +108,6 @@ def _gen_operation_id_factory():
     def _normalize(s: str) -> str:
         return "_".join(x for x in s.strip().replace(" ", "_").split("_") if x)
 
-    def _gen(route: APIRoute) -> str:
-        base = route.name or getattr(route.endpoint, "__name__", "op")
-        base = _normalize(str(base))  # Convert Enum to str if needed
-        tag_raw = route.tags[0] if route.tags else ""
-        tag = _normalize(str(tag_raw)) if tag_raw else ""
-        method = next(iter(route.methods or ["GET"])).lower()
-
-        candidate = base
-        if used[candidate]:
-            if tag and not base.startswith(tag):
-                candidate = f"{tag}_{base}"
-            if used[candidate]:
-                if not candidate.endswith(f"_{method}"):
-                    candidate = f"{candidate}_{method}"
-                if used[candidate]:
-                    counter = used[candidate] + 1
-                    candidate = f"{candidate}_{counter}"
-
-        used[candidate] += 1
-        return candidate
 
     return _gen
 
@@ -362,16 +342,6 @@ class RouteLoggerMiddleware:
             return
 
         # Wrap send to add header after response starts
-        async def send_wrapper(message):
-            if message["type"] == "http.response.start":
-                route = scope.get("route")
-                route_path = getattr(route, "path_format", None) or getattr(route, "path", None)
-                if route_path:
-                    root_path = scope.get("root_path", "") or ""
-                    headers = list(message.get("headers", []))
-                    headers.append((b"x-handled-by", f"{method} {root_path}{route_path}".encode()))
-                    message = {**message, "headers": headers}
-            await send(message)
 
         await self.app(scope, receive, send_wrapper)
 
@@ -424,44 +394,5 @@ def setup_service_api(
         # Store version app reference for direct OpenAPI access (avoids HTTP deadlock)
         _version_apps[tag_str] = child
 
-    @parent.get("/", include_in_schema=False, response_class=HTMLResponse)
-    def index():
-        cards: list[CardSpec] = []
-        is_local_dev = CURRENT_ENVIRONMENT in (LOCAL_ENV, DEV_ENV)
-
-        # Root card - always show in all environments
-        cards.append(
-            CardSpec(
-                tag="",
-                docs=DocTargets(swagger="/docs", redoc="/redoc", openapi_json="/openapi.json"),
-            )
-        )
-
-        # Version cards
-        for spec in versions:
-            tag = str(spec.tag).strip("/")
-            cards.append(
-                CardSpec(
-                    tag=tag,
-                    docs=DocTargets(
-                        swagger=f"/{tag}/docs",
-                        redoc=f"/{tag}/redoc",
-                        openapi_json=f"/{tag}/openapi.json",
-                    ),
-                )
-            )
-
-        if is_local_dev:
-            # Scoped cards (auth, payments, etc.)
-            for scope, swagger, redoc, openapi_json, title in DOC_SCOPES:
-                cards.append(
-                    CardSpec(
-                        tag=scope.strip("/"),
-                        docs=DocTargets(swagger=swagger, redoc=redoc, openapi_json=openapi_json),
-                    )
-                )
-
-        html = render_index_html(service_name=service.name, release=service.release, cards=cards)
-        return HTMLResponse(html)
 
     return parent

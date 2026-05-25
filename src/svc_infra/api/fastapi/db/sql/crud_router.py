@@ -72,105 +72,14 @@ def make_crud_router_plus_sql(
         return fields
 
     # -------- LIST --------
-    @router.get(
-        "",
-        response_model=Page[read_schema],  # type: ignore[valid-type]
-        description=f"List items of type {model.__name__}",
-    )
-    async def list_items(
-        lp: Annotated[LimitOffsetParams, Depends(dep_limit_offset)],
-        op: Annotated[OrderParams, Depends(dep_order)],
-        sp: Annotated[SearchParams, Depends(dep_search)],
-        session: SqlSessionDep,
-    ):
-        order_spec = op.order_by or default_ordering
-        order_fields = _parse_ordering_to_fields(order_spec)
-        order_by = build_order_by(model, order_fields)
-
-        if sp.q:
-            fields = [
-                f.strip()
-                for f in (sp.fields or (",".join(search_fields or []) or "")).split(",")
-                if f.strip()
-            ]
-            items = await service.search(
-                session,
-                q=sp.q,
-                fields=fields,
-                limit=lp.limit,
-                offset=lp.offset,
-                order_by=order_by,
-            )
-            total = await service.count_filtered(session, q=sp.q, fields=fields)
-        else:
-            items = await service.list(session, limit=lp.limit, offset=lp.offset, order_by=order_by)
-            total = await service.count(session)
-        return Page[Any].from_items(total=total, items=items, limit=lp.limit, offset=lp.offset)
 
     # -------- GET by id --------
-    @router.get(
-        "/{item_id}",
-        response_model=read_schema,
-        description=f"Get item of type {model.__name__}",
-    )
-    async def get_item(item_id: Any, session: SqlSessionDep):
-        row = await service.get(session, _coerce_id(item_id))
-        if not row:
-            raise HTTPException(404, "Not found")
-        return row
 
     # -------- CREATE --------
-    @router.post(
-        "",
-        response_model=read_schema,
-        status_code=201,
-        description=f"Create item of type {model.__name__}",
-    )
-    async def create_item(
-        session: SqlSessionDep,
-        payload: create_schema = Body(...),  # type: ignore[valid-type]
-    ):
-        if isinstance(payload, BaseModel):
-            data = cast("BaseModel", payload).model_dump(exclude_unset=True)
-        elif isinstance(payload, dict):
-            data = payload
-        else:
-            raise HTTPException(422, "invalid_payload")
-        return await service.create(session, data)
 
     # -------- UPDATE --------
-    @router.patch(
-        "/{item_id}",
-        response_model=read_schema,
-        description=f"Update item of type {model.__name__}",
-    )
-    async def update_item(
-        item_id: Any,
-        session: SqlSessionDep,
-        payload: update_schema = Body(...),  # type: ignore[valid-type]
-    ):
-        if isinstance(payload, BaseModel):
-            data = cast("BaseModel", payload).model_dump(exclude_unset=True)
-        elif isinstance(payload, dict):
-            data = payload
-        else:
-            raise HTTPException(422, "invalid_payload")
-        row = await service.update(session, _coerce_id(item_id), data)
-        if not row:
-            raise HTTPException(404, "Not found")
-        return row
 
     # -------- DELETE --------
-    @router.delete(
-        "/{item_id}",
-        status_code=204,
-        description=f"Delete item of type {model.__name__}",
-    )
-    async def delete_item(item_id: Any, session: SqlSessionDep):
-        ok = await service.delete(session, _coerce_id(item_id))
-        if not ok:
-            raise HTTPException(404, "Not found")
-        return
 
     return router
 
@@ -235,87 +144,10 @@ def make_tenant_crud_router_plus_sql(
         svc: Any = TenantSqlService(repo_or_service, tenant_id=tenant_id, tenant_field=tenant_field)
         return svc
 
-    @router.get("", response_model=Page[read_schema])  # type: ignore[valid-type]
-    async def list_items(
-        lp: Annotated[LimitOffsetParams, Depends(dep_limit_offset)],
-        op: Annotated[OrderParams, Depends(dep_order)],
-        sp: Annotated[SearchParams, Depends(dep_search)],
-        session: SqlSessionDep,
-        tenant_id: TenantId,
-    ):
-        svc = await _svc(session, tenant_id)
-        order_spec = op.order_by or default_ordering
-        order_fields = _parse_ordering_to_fields(order_spec)
-        order_by = build_order_by(model, order_fields)
-        if sp.q:
-            fields = [
-                f.strip()
-                for f in (sp.fields or (",".join(search_fields or []) or "")).split(",")
-                if f.strip()
-            ]
-            items = await svc.search(
-                session,
-                q=sp.q,
-                fields=fields,
-                limit=lp.limit,
-                offset=lp.offset,
-                order_by=order_by,
-            )
-            total = await svc.count_filtered(session, q=sp.q, fields=fields)
-        else:
-            items = await svc.list(session, limit=lp.limit, offset=lp.offset, order_by=order_by)
-            total = await svc.count(session)
-        return Page[Any].from_items(total=total, items=items, limit=lp.limit, offset=lp.offset)
 
-    @router.get("/{item_id}", response_model=read_schema)
-    async def get_item(item_id: Any, session: SqlSessionDep, tenant_id: TenantId):
-        svc = await _svc(session, tenant_id)
-        obj = await svc.get(session, item_id)
-        if not obj:
-            raise HTTPException(404, "not_found")
-        return obj
 
-    @router.post("", response_model=read_schema, status_code=201)
-    async def create_item(
-        session: SqlSessionDep,
-        tenant_id: TenantId,
-        payload: create_schema = Body(...),  # type: ignore[valid-type]
-    ):
-        svc = await _svc(session, tenant_id)
-        if isinstance(payload, BaseModel):
-            data = cast("BaseModel", payload).model_dump(exclude_unset=True)
-        elif isinstance(payload, dict):
-            data = payload
-        else:
-            raise HTTPException(422, "invalid_payload")
-        return await svc.create(session, data)
 
-    @router.patch("/{item_id}", response_model=read_schema)
-    async def update_item(
-        item_id: Any,
-        session: SqlSessionDep,
-        tenant_id: TenantId,
-        payload: update_schema = Body(...),  # type: ignore[valid-type]
-    ):
-        svc = await _svc(session, tenant_id)
-        if isinstance(payload, BaseModel):
-            data = cast("BaseModel", payload).model_dump(exclude_unset=True)
-        elif isinstance(payload, dict):
-            data = payload
-        else:
-            raise HTTPException(422, "invalid_payload")
-        updated = await svc.update(session, item_id, data)
-        if not updated:
-            raise HTTPException(404, "not_found")
-        return updated
 
-    @router.delete("/{item_id}", status_code=204)
-    async def delete_item(item_id: Any, session: SqlSessionDep, tenant_id: TenantId):
-        svc = await _svc(session, tenant_id)
-        ok = await svc.delete(session, _coerce_id(item_id))
-        if not ok:
-            raise HTTPException(404, "Not found")
-        return
 
     return router
 

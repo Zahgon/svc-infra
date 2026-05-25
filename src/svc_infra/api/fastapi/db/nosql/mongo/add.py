@@ -21,37 +21,9 @@ from .crud_router import make_crud_router_plus_mongo
 from .health import make_mongo_health_router
 
 
-def add_mongo_db_with_url(app: FastAPI, url: str, db_name: str) -> None:
-    @asynccontextmanager
-    async def lifespan(_app: FastAPI):
-        # MongoSettings expects url as AnyUrl, which can be constructed from str via Pydantic
-        await init_mongo(MongoSettings(url=url, db_name=db_name))  # type: ignore[arg-type]  # Pydantic coerces str to AnyUrl
-        try:
-            expected = get_mongo_dbname_from_env(required=False)
-            db = await acquire_db()
-            if expected and db.name != expected:
-                raise RuntimeError(f"Connected to Mongo DB '{db.name}', expected '{expected}'.")
-            yield
-        finally:
-            await close_mongo()
-
-    app.router.lifespan_context = lifespan
 
 
 def add_mongo_db(app: FastAPI, *, dsn_env: str = "MONGO_URL") -> None:
-    @asynccontextmanager
-    async def lifespan(_app: FastAPI):
-        if not os.getenv(dsn_env):
-            raise RuntimeError(f"Missing environment variable {dsn_env} for Mongo URL")
-        await init_mongo()
-        expected = get_mongo_dbname_from_env(required=False)
-        db = await acquire_db()
-        if expected and db.name != expected:
-            raise RuntimeError(f"Connected to Mongo DB '{db.name}', expected '{expected}'.")
-        try:
-            yield
-        finally:
-            await close_mongo()
 
     app.router.lifespan_context = lifespan
 

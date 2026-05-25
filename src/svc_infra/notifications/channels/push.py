@@ -38,9 +38,8 @@ class PushChannel(NotificationChannel):
 
         TODO: Implement FCM/APNs integration when mobile support is needed.
         """
-        logger.debug(f"Push channel not yet implemented, skipping for user {user_id}")
-        return False
+        pass
 
     async def is_available(self) -> bool:
         """Push channel is not yet implemented."""
-        return False
+        pass

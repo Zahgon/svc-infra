@@ -46,38 +46,8 @@ class RealtimeChannel(NotificationChannel):
         action_url: str | None = None,
     ) -> bool:
         """Push notification to connected WebSocket clients."""
-        if not self._manager:
-            return False
-
-        user_key = str(user_id)
-
-        # Check if user has active connections
-        if not self._manager.is_user_connected(user_key):
-            logger.debug(f"User {user_key} not connected, skipping realtime delivery")
-            return False
-
-        payload = {
-            "type": "notification",
-            "notification": {
-                "id": str(notification_id),
-                "type": type,
-                "title": title,
-                "body": body,
-                "data": data,
-                "action_url": action_url,
-            },
-        }
-
-        try:
-            sent_count = await self._manager.send_to_user(user_key, payload)
-            if sent_count > 0:
-                logger.debug(f"Sent notification to {sent_count} connections for user {user_key}")
-                return True
-            return False
-        except Exception as e:
-            logger.warning(f"Realtime delivery failed for user {user_key}: {e}")
-            return False
+        pass
 
     async def is_available(self) -> bool:
         """Check if WebSocket manager is configured."""
-        return self._manager is not None
+        pass

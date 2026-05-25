@@ -31,23 +31,6 @@ def add_data_lifecycle(
     and offers extension points. Jobs should be scheduled using svc_infra.jobs helpers.
     """
 
-    async def _run_lifecycle() -> None:
-        # Startup
-        if auto_migrate:
-            cmd_setup_and_migrate(
-                database_url=database_url,
-                overwrite_scaffold=False,
-                create_db_if_missing=True,
-                create_followup_revision=True,
-                initial_message="initial schema",
-                followup_message="autogen",
-                discover_packages=discover_packages,
-                with_payments=with_payments if with_payments is not None else False,
-            )
-        if on_load_fixtures:
-            res = on_load_fixtures()
-            if inspect.isawaitable(res):
-                await res
 
     app.add_event_handler("startup", _run_lifecycle)
 

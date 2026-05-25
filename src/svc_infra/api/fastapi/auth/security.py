@@ -181,46 +181,25 @@ AllowIdentity = Depends(_optional_principal)  # same, but optional
 
 # ---------- DX: small guard factories ----------
 def RequireRoles(*roles: str, resolver: Callable[[Any], list[str]] | None = None):
-    async def _guard(p: Identity):
-        have = set(resolver(p.user) if resolver else getattr(p.user, "roles", []) or [])
-        if not set(roles).issubset(have):
-            raise HTTPException(403, "forbidden")
-        return p
 
     return Depends(_guard)
 
 
 def RequireScopes(*needed: str):
-    async def _guard(p: Identity):  # Identity = resolves to Principal
-        if not set(needed).issubset(set(p.scopes or [])):
-            raise HTTPException(403, "insufficient_scope")
-        return p
 
     return Depends(_guard)
 
 
 def RequireAnyScope(*candidates: str):
-    async def _guard(p: Identity):
-        if not set(p.scopes or []) & set(candidates):
-            raise HTTPException(403, "insufficient_scope")
-        return p
 
     return Depends(_guard)
 
 
 def RequireUser():
-    async def _guard(p: Identity):
-        if not p.user:
-            raise HTTPException(401, "user_required")
-        return p
 
     return Depends(_guard)
 
 
 def RequireService():
-    async def _guard(p: Identity):
-        if not p.api_key:
-            raise HTTPException(401, "api_key_required")
-        return p
 
     return Depends(_guard)

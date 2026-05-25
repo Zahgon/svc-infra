@@ -61,12 +61,6 @@ class Resource:
         key_template = key_template or f"{self.name}:{suffix}:{{{self.id_field}}}"
         tags_template = tags_template or (f"{self.name}:{{{self.id_field}}}",)
 
-        def _decorator(func: Callable):
-            try:
-                return _cache(ttl=ttl, key=key_template, tags=tags_template, lock=lock)(func)
-            except TypeError:
-                # Fallback for older cashews versions
-                return _cache(ttl=ttl, key=key_template, tags=tags_template)(func)
 
         return _decorator
 
@@ -161,34 +155,6 @@ class Resource:
                 return_exceptions=True,
             )
 
-        def _decorator(mutator: Callable):
-            async def _wrapped(*args, **kwargs):
-                # Execute the mutation
-                result = await _maybe_await(mutator(*args, **kwargs))
-
-                entity_id = kwargs.get(self.id_field)
-                if entity_id is not None:
-                    try:
-                        # Tag invalidation
-                        invalidate_func = getattr(_cache, "invalidate", None)
-                        if callable(invalidate_func):
-                            await _maybe_await(invalidate_func(f"{self.name}:{entity_id}"))
-
-                        # Precise key deletion
-                        await _delete_entity_keys(self.name, str(entity_id))
-                    except Exception as e:
-                        logger.error(f"Resource cache invalidation failed: {e}")
-
-                    # Recache operations
-                    if recache:
-                        try:
-                            await _execute_resource_recache(recache, *args, **kwargs)
-                        except Exception as e:
-                            logger.error(f"Resource recaching failed: {e}")
-
-                return result
-
-            return _wrapped
 
         return _decorator
 

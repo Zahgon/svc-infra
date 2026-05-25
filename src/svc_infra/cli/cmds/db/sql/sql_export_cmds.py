@@ -30,49 +30,7 @@ def export_tenant(
     ),
 ):
     """Export rows for a tenant from a given SQL table as JSON array."""
-    if database_url:
-        os.environ["SQL_URL"] = database_url
-
-    url = os.getenv("SQL_URL")
-    if not url:
-        typer.echo("SQL_URL is required (or pass --database-url)", err=True)
-        raise typer.Exit(code=2)
-
-    engine = build_engine(url)
-    rows: list[dict[str, Any]]
-    query = f"SELECT * FROM {table} WHERE {tenant_field} = :tenant_id"
-    if limit and limit > 0:
-        query += " LIMIT :limit"
-
-    params: dict[str, Any] = {"tenant_id": tenant_id}
-    if limit and limit > 0:
-        params["limit"] = int(limit)
-
-    stmt = text(query)
-
-    is_async_engine = sa_async is not None and isinstance(engine, sa_async.AsyncEngine)
-
-    if is_async_engine:
-        async_engine = cast("Any", engine)
-
-        async def _fetch() -> list[dict[str, Any]]:
-            async with async_engine.connect() as conn:
-                result = await conn.execute(stmt, params)
-                return [dict(row) for row in result.mappings()]
-
-        rows = asyncio.run(_fetch())
-    else:
-        sync_engine = cast("Engine", engine)
-        with sync_engine.connect() as conn:
-            result = conn.execute(stmt, params)
-            rows = [dict(row) for row in result.mappings()]
-
-    data = json.dumps(rows, indent=2)
-    if output:
-        output.write_text(data)
-        typer.echo(str(output))
-    else:
-        sys.stdout.write(data)
+    pass
 
 
 def register(app_root: typer.Typer) -> None:

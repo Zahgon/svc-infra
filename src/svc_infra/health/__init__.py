@@ -169,7 +169,7 @@ class HealthRegistry:
     @property
     def checks(self) -> list[HealthCheck]:
         """Get list of all registered checks."""
-        return list(self._checks.values())
+        pass
 
     async def check_one(self, name: str) -> HealthCheckResult:
         """
@@ -358,63 +358,6 @@ def check_database(url: str | None) -> HealthCheckFn:
         >>> registry.add("database", check, critical=True)
     """
 
-    async def _check() -> HealthCheckResult:
-        if not url:
-            return HealthCheckResult(
-                name="database",
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=0,
-                message="DATABASE_URL not configured",
-            )
-
-        start = time.perf_counter()
-        try:
-            # Use asyncpg directly for lightweight check
-            import asyncpg
-
-            # Normalize URL for asyncpg
-            db_url = url
-            if db_url.startswith("postgres://"):
-                db_url = db_url.replace("postgres://", "postgresql://", 1)
-            if "+asyncpg" in db_url:
-                db_url = db_url.replace("+asyncpg", "")
-
-            conn = await asyncio.wait_for(
-                asyncpg.connect(db_url),
-                timeout=5.0,
-            )
-            try:
-                await conn.fetchval("SELECT 1")
-            finally:
-                await conn.close()
-
-            return HealthCheckResult(
-                name="database",
-                status=HealthStatus.HEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-            )
-        except TimeoutError:
-            return HealthCheckResult(
-                name="database",
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-                message="Connection timeout",
-            )
-        except ImportError:
-            # asyncpg not installed, try with httpx to a hypothetical health endpoint
-            return HealthCheckResult(
-                name="database",
-                status=HealthStatus.UNKNOWN,
-                latency_ms=0,
-                message="asyncpg not installed",
-            )
-        except Exception as e:
-            return HealthCheckResult(
-                name="database",
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-                message=str(e),
-            )
 
     return _check
 
@@ -436,62 +379,6 @@ def check_redis(url: str | None) -> HealthCheckFn:
         >>> registry.add("redis", check, critical=False)
     """
 
-    async def _check() -> HealthCheckResult:
-        if not url:
-            return HealthCheckResult(
-                name="redis",
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=0,
-                message="REDIS_URL not configured",
-            )
-
-        start = time.perf_counter()
-        try:
-            import redis.asyncio as redis_async
-
-            client = redis_async.from_url(url, socket_connect_timeout=5.0)
-            try:
-                ping_result = client.ping()
-                if inspect.isawaitable(ping_result):
-                    pong = await asyncio.wait_for(ping_result, timeout=5.0)
-                else:
-                    pong = ping_result
-                if pong:
-                    return HealthCheckResult(
-                        name="redis",
-                        status=HealthStatus.HEALTHY,
-                        latency_ms=(time.perf_counter() - start) * 1000,
-                    )
-                else:
-                    return HealthCheckResult(
-                        name="redis",
-                        status=HealthStatus.UNHEALTHY,
-                        latency_ms=(time.perf_counter() - start) * 1000,
-                        message="PING returned False",
-                    )
-            finally:
-                await client.aclose()
-        except TimeoutError:
-            return HealthCheckResult(
-                name="redis",
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-                message="Connection timeout",
-            )
-        except ImportError:
-            return HealthCheckResult(
-                name="redis",
-                status=HealthStatus.UNKNOWN,
-                latency_ms=0,
-                message="redis-py not installed",
-            )
-        except Exception as e:
-            return HealthCheckResult(
-                name="redis",
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-                message=str(e),
-            )
 
     return _check
 
@@ -537,52 +424,6 @@ def check_url(
     except Exception:
         name = "http"
 
-    async def _check() -> HealthCheckResult:
-        start = time.perf_counter()
-        try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.request(
-                    method=method,
-                    url=url,
-                    headers=headers,
-                )
-
-                if response.status_code == expected_status:
-                    return HealthCheckResult(
-                        name=name,
-                        status=HealthStatus.HEALTHY,
-                        latency_ms=(time.perf_counter() - start) * 1000,
-                        details={"status_code": response.status_code},
-                    )
-                else:
-                    return HealthCheckResult(
-                        name=name,
-                        status=HealthStatus.UNHEALTHY,
-                        latency_ms=(time.perf_counter() - start) * 1000,
-                        message=f"Expected status {expected_status}, got {response.status_code}",
-                        details={"status_code": response.status_code},
-                    )
-        except httpx.TimeoutException:
-            return HealthCheckResult(
-                name=name,
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-                message=f"Request timeout after {timeout}s",
-            )
-        except httpx.ConnectError as e:
-            return HealthCheckResult(
-                name=name,
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-                message=f"Connection failed: {e}",
-            )
-        except Exception as e:
-            return HealthCheckResult(
-                name=name,
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-                message=str(e),
-            )
 
     return _check
 
@@ -613,35 +454,6 @@ def check_tcp(
     """
     name = f"{host}:{port}"
 
-    async def _check() -> HealthCheckResult:
-        start = time.perf_counter()
-        try:
-            _, writer = await asyncio.wait_for(
-                asyncio.open_connection(host, port),
-                timeout=timeout,
-            )
-            writer.close()
-            await writer.wait_closed()
-
-            return HealthCheckResult(
-                name=name,
-                status=HealthStatus.HEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-            )
-        except TimeoutError:
-            return HealthCheckResult(
-                name=name,
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-                message=f"Connection timeout after {timeout}s",
-            )
-        except OSError as e:
-            return HealthCheckResult(
-                name=name,
-                status=HealthStatus.UNHEALTHY,
-                latency_ms=(time.perf_counter() - start) * 1000,
-                message=str(e),
-            )
 
     return _check
 
@@ -696,23 +508,12 @@ def add_health_routes(
     @router.get("/live")
     async def liveness() -> JSONResponse:
         """Liveness probe - always returns 200 if process is running."""
-        return JSONResponse({"status": "ok"})
+        pass
 
     @router.get("/ready")
     async def readiness() -> JSONResponse:
         """Readiness probe - checks all dependencies."""
-        result = await registry.check_all()
-
-        if result.status == HealthStatus.HEALTHY:
-            return JSONResponse(result.to_dict(), status_code=200)
-        elif result.status == HealthStatus.DEGRADED:
-            # Degraded is still ready, but indicate the issue
-            return JSONResponse(result.to_dict(), status_code=200)
-        else:
-            if detailed_on_failure:
-                return JSONResponse(result.to_dict(), status_code=503)
-            else:
-                return JSONResponse({"status": "unhealthy"}, status_code=503)
+        pass
 
     @router.get("/startup")
     async def startup() -> JSONResponse:
@@ -736,15 +537,7 @@ def add_health_routes(
     @router.get("/checks/{name}")
     async def check_single(name: str) -> JSONResponse:
         """Run a single health check by name."""
-        try:
-            result = await registry.check_one(name)
-            status_code = 200 if result.status == HealthStatus.HEALTHY else 503
-            return JSONResponse(result.to_dict(), status_code=status_code)
-        except KeyError:
-            return JSONResponse(
-                {"error": f"Health check '{name}' not found"},
-                status_code=404,
-            )
+        pass
 
     app.include_router(router)
 
@@ -789,22 +582,6 @@ def add_startup_probe(
     for i, check in enumerate(checks):
         registry.add(f"startup_{i}", check, critical=True)
 
-    @app.on_event("startup")
-    async def _wait_for_dependencies() -> None:
-        import logging
-
-        logger = logging.getLogger("svc_infra.health")
-        logger.info(f"Waiting for {len(checks)} dependencies (timeout={timeout}s)...")
-
-        if await registry.wait_until_healthy(timeout=timeout, interval=interval):
-            logger.info("All dependencies ready")
-        else:
-            # Log which checks failed
-            result = await registry.check_all()
-            failed = [c.name for c in result.checks if c.status == HealthStatus.UNHEALTHY]
-            error_msg = f"Dependencies not ready after {timeout}s: {failed}"
-            logger.error(error_msg)
-            raise RuntimeError(error_msg)
 
 
 def add_dependency_health(

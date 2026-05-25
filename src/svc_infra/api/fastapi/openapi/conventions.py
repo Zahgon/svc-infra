@@ -209,5 +209,3 @@ STANDARD_RESPONSES: dict[str, dict[str, Any]] = {
 }
 
 
-def install_openapi_conventions(app: FastAPI) -> None:
-    apply_mutators(app, conventions_mutator())

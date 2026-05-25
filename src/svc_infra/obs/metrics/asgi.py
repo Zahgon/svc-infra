@@ -151,16 +151,6 @@ class PrometheusMiddleware:
         status_code_container: dict[str, Any] = {}
         bytes_sent = 0  # NEW
 
-        async def _send(message):
-            nonlocal bytes_sent
-            # capture status code
-            if message["type"] == "http.response.start":
-                status_code_container["code"] = message["status"]
-            # accumulate bytes for response size (handles streaming)
-            if message["type"] == "http.response.body":
-                body = message.get("body") or b""
-                bytes_sent += len(body)
-            await send(message)
 
         try:
             await self.app(scope, receive, _send)
@@ -206,11 +196,6 @@ def metrics_endpoint():
     """
     if os.getenv("SVC_INFRA_DISABLE_PROMETHEUS") == "1":
 
-        async def disabled(_):
-            return PlainTextResponse(
-                "prometheus-client not installed; install svc-infra[metrics] to enable /metrics",
-                status_code=501,
-            )
 
         return disabled
 

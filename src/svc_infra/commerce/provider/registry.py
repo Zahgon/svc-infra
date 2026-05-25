@@ -35,7 +35,7 @@ class CommerceRegistry:
     @property
     def providers(self) -> list[str]:
         """Return names of all registered providers."""
-        return sorted(self._adapters)
+        pass
 
 
 _REGISTRY: CommerceRegistry | None = None

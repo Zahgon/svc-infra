@@ -264,36 +264,5 @@ def auth_session_router(
                 pass
         return response
 
-    @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, name="auth:logout")
-    async def logout(request: Request):
-        st = get_auth_settings()
-        resp = JSONResponse({"ok": True})
-
-        # Clear the auth cookie
-        cp_auth = compute_cookie_params(request, name=st.auth_cookie_name)
-        resp.delete_cookie(
-            key=cp_auth["key"],
-            path=cp_auth["path"],
-            domain=cp_auth["domain"],
-            samesite=cp_auth["samesite"],
-            secure=cp_auth["secure"],
-            httponly=cp_auth["httponly"],
-        )
-
-        # Clear the session middleware cookie
-        cp_sess = compute_cookie_params(request, name=st.session_cookie_name)
-        resp.delete_cookie(
-            key=cp_sess["key"],
-            path=cp_sess["path"],
-            domain=cp_sess["domain"],
-            samesite=cp_sess["samesite"],
-            secure=cp_sess["secure"],
-            httponly=cp_sess["httponly"],
-        )
-
-        # Optional but helpful in dev: nuke site cookies
-        resp.headers["Clear-Site-Data"] = '"cookies"'
-
-        return resp
 
     return router

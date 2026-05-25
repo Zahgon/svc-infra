@@ -44,66 +44,19 @@ def get_fastapi_users(
 ]:
     from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
 
-    async def get_user_db(session: SqlSessionDep) -> AsyncIterator[Any]:
-        yield SQLAlchemyUserDatabase(session, user_model)
 
     class UserManager(UUIDIDMixin, BaseUserManager[Any, UUID]):
         reset_password_token_secret = "unused"
         verification_token_secret = "unused"
 
-        async def on_after_register(self, user: Any, request=None):
-            st = get_auth_settings()
-            if CURRENT_ENVIRONMENT in (DEV_ENV, LOCAL_ENV) and bool(st.auto_verify_in_dev):
-                await self.user_db.update(user, {"is_verified": True})
-                return
-            await self.request_verify(user, request)
 
-        async def on_after_request_verify(self, user: Any, token: str, request=None):
-            _send_auth_email(
-                kind="verification",
-                user=user,
-                token=token,
-                request=request,
-                config=auth_email_config,
-                unavailable_message="Verification email is temporarily unavailable.",
-            )
 
-        async def on_after_forgot_password(self, user: Any, token: str, request=None):
-            _send_auth_email(
-                kind="password_reset",
-                user=user,
-                token=token,
-                request=request,
-                config=auth_email_config,
-                unavailable_message="Password reset email is temporarily unavailable.",
-            )
 
         async def on_after_reset_password(self, user: Any, request=None):
             # Optional: audit/log, notify, etc. Keep it no-op by default.
             pass
 
-    async def get_user_manager(user_db=Depends(get_user_db)):
-        yield UserManager(user_db)
 
-    def get_jwt_strategy() -> JWTStrategy:
-        secret = resolve_jwt_secret()
-        st = get_auth_settings()
-        jwt_block = getattr(st, "jwt", None)
-        lifetime = getattr(jwt_block, "lifetime_seconds", None) if jwt_block else None
-        if not isinstance(lifetime, int) or lifetime <= 0:
-            lifetime = 60 * 60 * 24 * 7
-        old = []
-        if jwt_block and getattr(jwt_block, "old_secrets", None):
-            old = [s.get_secret_value() for s in jwt_block.old_secrets or []]
-        audience = ["fastapi-users:auth"]
-        if old:
-            return RotatingJWTStrategy(
-                secret=secret,
-                lifetime_seconds=lifetime,
-                old_secrets=old,
-                token_audience=audience,
-            )
-        return JWTStrategy(secret=secret, lifetime_seconds=lifetime, token_audience=audience)
 
     bearer_transport = BearerTransport(tokenUrl=auth_login_path)
     auth_backend = AuthenticationBackend(

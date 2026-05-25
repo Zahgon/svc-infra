@@ -51,15 +51,6 @@ def add_observability(
                 )
             else:
                 # Install middleware manually to pass route_resolver
-                def _resolver(req):
-                    # Base template
-                    from svc_infra.obs.metrics.asgi import _route_template
-
-                    base = _route_template(req)
-                    method = getattr(req, "method", "GET")
-                    cls = route_classifier(base, method)
-                    # Encode as base|class for downstream label splitting in dashboards
-                    return f"{base}|{cls}"
 
                 app.add_middleware(
                     PrometheusMiddleware,

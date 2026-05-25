@@ -28,10 +28,6 @@ class TenantSqlService(SqlService):
             return []
         return [col == self.tenant_id]
 
-    async def list(self, session: AsyncSession, *, limit: int, offset: int, order_by=None):
-        return await self.repo.list(
-            session, limit=limit, offset=offset, order_by=order_by, where=self._where()
-        )
 
     async def count(self, session: AsyncSession) -> int:
         return await self.repo.count(session, where=self._where())

@@ -129,16 +129,7 @@ class MockCache:
             ttl: Time-to-live in seconds (None for no expiration)
             tags: Optional list of tags for grouped invalidation
         """
-        full_key = self._prefixed_key(key)
-        expires_at = time.time() + ttl if ttl else None
-        self._store[full_key] = CacheEntry(value=value, expires_at=expires_at)
-
-        # Track tags
-        if tags:
-            for tag in tags:
-                if tag not in self._tags:
-                    self._tags[tag] = set()
-                self._tags[tag].add(full_key)
+        pass
 
     def delete(self, key: str) -> bool:
         """
@@ -166,13 +157,7 @@ class MockCache:
         Returns:
             Number of keys deleted
         """
-        import fnmatch
-
-        full_pattern = self._prefixed_key(pattern)
-        to_delete = [k for k in self._store if fnmatch.fnmatch(k, full_pattern)]
-        for key in to_delete:
-            del self._store[key]
-        return len(to_delete)
+        pass
 
     def delete_by_tag(self, tag: str) -> int:
         """
@@ -184,13 +169,7 @@ class MockCache:
         Returns:
             Number of keys deleted
         """
-        keys = self._tags.pop(tag, set())
-        count = 0
-        for key in keys:
-            if key in self._store:
-                del self._store[key]
-                count += 1
-        return count
+        pass
 
     def exists(self, key: str) -> bool:
         """
@@ -314,9 +293,6 @@ class MockJobQueue:
             Decorator function
         """
 
-        def decorator(func: Callable[[dict[str, Any]], Any]) -> Callable:
-            self._handlers[name] = func
-            return func
 
         return decorator
 
@@ -328,7 +304,7 @@ class MockJobQueue:
             name: Job name to handle
             handler: Handler function that receives payload dict
         """
-        self._handlers[name] = handler
+        pass
 
     def enqueue(
         self,
@@ -407,14 +383,7 @@ class MockJobQueue:
         Returns:
             The processed job, or None if no jobs available
         """
-        now = datetime.now(UTC)
-        for job in self._jobs:
-            if job.status == "pending" and job.available_at <= now:
-                self._process_job(job)
-                if job.status in ("completed", "failed"):
-                    self._jobs.remove(job)
-                return job
-        return None
+        pass
 
     def process_all(self) -> int:
         """
@@ -423,10 +392,7 @@ class MockJobQueue:
         Returns:
             Number of jobs processed
         """
-        count = 0
-        while self.process_next() is not None:
-            count += 1
-        return count
+        pass
 
     @property
     def jobs(self) -> list[MockJob]:
@@ -436,12 +402,12 @@ class MockJobQueue:
     @property
     def completed_jobs(self) -> list[MockJob]:
         """Get all completed jobs."""
-        return self._completed.copy()
+        pass
 
     @property
     def failed_jobs(self) -> list[MockJob]:
         """Get all failed jobs."""
-        return self._failed.copy()
+        pass
 
     def clear(self) -> None:
         """Clear all jobs (pending, completed, and failed)."""
@@ -459,10 +425,7 @@ class MockJobQueue:
         Returns:
             The job or None if not found
         """
-        for job in self._jobs + self._completed + self._failed:
-            if job.id == job_id:
-                return job
-        return None
+        pass
 
 
 # =============================================================================
@@ -645,15 +608,15 @@ def pytest_fixtures() -> dict[str, Callable]:
 
     def mock_cache() -> MockCache:
         """Provide a fresh MockCache for each test."""
-        return MockCache()
+        pass
 
     def mock_job_queue() -> MockJobQueue:
         """Provide a fresh MockJobQueue for each test."""
-        return MockJobQueue()
+        pass
 
     def sync_job_queue() -> MockJobQueue:
         """Provide a MockJobQueue that executes jobs immediately."""
-        return MockJobQueue(sync_mode=True)
+        pass
 
     return {
         "mock_cache": mock_cache,

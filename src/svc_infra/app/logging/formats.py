@@ -36,69 +36,6 @@ class LoggingConfig(BaseModel):
 class JsonFormatter(logging.Formatter):
     """Structured JSON formatter for prod and CI logs."""
 
-    def format(self, record: logging.LogRecord) -> str:
-        import json
-        import os as _os
-        from traceback import format_exception
-
-        payload: dict[str, object] = {
-            "time": self.formatTime(record, self.datefmt),
-            "level": record.levelname,
-            "logger": record.name,
-            "pid": record.process,
-            "message": record.getMessage(),
-        }
-
-        # Add these two lines:
-        if getattr(record, "trace_id", None):
-            payload["trace_id"] = record.trace_id  # type: ignore[attr-defined]
-        if getattr(record, "span_id", None):
-            payload["span_id"] = record.span_id  # type: ignore[attr-defined]
-
-        # Optional correlation id
-        req_id = getattr(record, "request_id", None)
-        if req_id is not None:
-            payload["request_id"] = req_id
-
-        tenant_id = getattr(record, "tenant_id", None)
-        if tenant_id is not None:
-            payload["tenant_id"] = tenant_id
-
-        # Optional HTTP context
-        http_ctx = {
-            k: v
-            for k, v in {
-                "method": getattr(record, "http_method", None),
-                "path": getattr(record, "path", None),
-                "status": getattr(record, "status_code", None),
-                "client_ip": getattr(record, "client_ip", None),
-                "user_agent": getattr(record, "user_agent", None),
-            }.items()
-            if v is not None
-        }
-        if http_ctx:
-            payload["http"] = http_ctx
-
-        # Optional exception context
-        if record.exc_info:
-            exc_type = record.exc_info[0].__name__ if record.exc_info[0] else None
-            exc_message = str(record.exc_info[1]) if record.exc_info[1] else None
-            stack = "".join(format_exception(*record.exc_info, chain=True))
-
-            err_obj: dict[str, object] = {}
-            if exc_type:
-                err_obj["type"] = exc_type
-            if exc_message:
-                err_obj["message"] = exc_message
-
-            max_stack = int(_os.getenv("LOG_STACK_LIMIT", "4000"))
-            err_obj["stack"] = stack[:max_stack] + (
-                "...(truncated)" if len(stack) > max_stack else ""
-            )
-
-            payload["error"] = err_obj
-
-        return json.dumps(payload, ensure_ascii=False)
 
 
 # --- Helpers to Read Level/Format ---

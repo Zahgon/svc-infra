@@ -59,10 +59,6 @@ _MAX_CRON_LOOKAHEAD_MINUTES = 60 * 24 * 366 * 5
 
 
 def _coerce_callable(func: RawScheduledFunc) -> ScheduledFunc:
-    async def _wrapped() -> None:
-        result = func()
-        if inspect.isawaitable(result):
-            await cast("Awaitable[None]", result)
 
     return _wrapped
 
@@ -80,15 +76,10 @@ def _build_enqueue_func(
     if delay_seconds < 0:
         raise ValueError("delay_seconds must be greater than or equal to zero")
 
-    async def _enqueue() -> None:
-        current_payload = payload_factory() if payload_factory is not None else (payload or {})
-        job_queue.enqueue(job_name, dict(current_payload), delay_seconds=delay_seconds)
 
     return _enqueue
 
 
-def _normalize_weekday(value: int) -> int:
-    return 0 if value == 7 else value
 
 
 def _parse_cron_value(
@@ -335,15 +326,6 @@ class InMemoryScheduler:
     def add_task(self, name: str, interval_seconds: int | float, func: RawScheduledFunc) -> None:
         self.add(name, interval_seconds=interval_seconds, func=func)
 
-    def add_cron(
-        self,
-        name: str,
-        cron: str,
-        func: RawScheduledFunc,
-        *,
-        timezone: str | None = None,
-    ) -> None:
-        self.add(name, cron=cron, func=func, timezone=timezone)
 
     def add(
         self,
@@ -416,30 +398,6 @@ class InMemoryScheduler:
 
         self._tasks[name] = task
 
-    def add_job(
-        self,
-        name: str,
-        *,
-        job_queue: JobQueue,
-        job_name: str,
-        interval_seconds: int | float | None = None,
-        cron: str | None = None,
-        payload: Mapping[str, Any] | None = None,
-        payload_factory: Callable[[], Mapping[str, Any]] | None = None,
-        delay_seconds: int = 0,
-        timezone: str | None = None,
-    ) -> None:
-        self.add(
-            name,
-            interval_seconds=interval_seconds,
-            cron=cron,
-            job_queue=job_queue,
-            job_name=job_name,
-            payload=payload,
-            payload_factory=payload_factory,
-            delay_seconds=delay_seconds,
-            timezone=timezone,
-        )
 
     async def tick(self, *, now: datetime | None = None) -> None:
         if self._leader is not None and not self._leader.ensure_leader():

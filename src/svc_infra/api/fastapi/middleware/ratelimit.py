@@ -168,18 +168,5 @@ class SimpleRateLimitMiddleware:
             return
 
         # Not rate limited - add headers to response
-        async def send_with_headers(message):
-            if message["type"] == "http.response.start":
-                headers = list(message.get("headers", []))
-                # Add rate limit headers if not already present
-                header_names = {h[0].lower() for h in headers}
-                if b"x-ratelimit-limit" not in header_names:
-                    headers.append((b"x-ratelimit-limit", str(limit).encode()))
-                if b"x-ratelimit-remaining" not in header_names:
-                    headers.append((b"x-ratelimit-remaining", str(remaining).encode()))
-                if b"x-ratelimit-reset" not in header_names:
-                    headers.append((b"x-ratelimit-reset", str(reset).encode()))
-                message = {**message, "headers": headers}
-            await send(message)
 
         await self.app(scope, receive, send_with_headers)

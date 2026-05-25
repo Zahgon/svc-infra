@@ -42,14 +42,3 @@ def add_subscription(
     return {"ok": True}
 
 
-@router.post("/test-fire")
-def test_fire(
-    body: dict[str, Any],
-    svc: WebhookService = Depends(get_service),
-):
-    topic = body.get("topic")
-    payload = body.get("payload") or {}
-    if not topic:
-        raise HTTPException(status_code=400, detail="Missing topic")
-    outbox_id = svc.publish(topic, payload)
-    return {"ok": True, "outbox_id": outbox_id}

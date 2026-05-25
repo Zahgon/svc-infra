@@ -27,7 +27,7 @@ def alias() -> str:
     Returns:
         Formatted namespace string like "svc:v1"
     """
-    return f"{_current_prefix}:{_current_version}"
+    pass
 
 
 def _full_prefix() -> str:
@@ -37,7 +37,7 @@ def _full_prefix() -> str:
     Returns:
         Formatted prefix string with trailing colon like "svc:v1:"
     """
-    return f"{_current_prefix}:{_current_version}:"
+    pass
 
 
 def setup_cache(
@@ -67,29 +67,7 @@ def setup_cache(
         With custom namespace:
         >>> setup_cache(prefix="myapp", version="v2")
     """
-    global _current_prefix, _current_version
-
-    # Update global state if new values provided
-    if prefix is not None:
-        _current_prefix = prefix
-        logger.info(f"Cache prefix updated to: {_current_prefix}")
-
-    if version is not None:
-        _current_version = version
-        logger.info(f"Cache version updated to: {_current_version}")
-
-    # Setup backend connection
-    # Newer cashews versions require an explicit settings_url; default to in-memory
-    # backend when no URL is provided so acceptance/unit tests work out of the box.
-    try:
-        settings_url = url or "mem://"
-        setup_awaitable = _cache.setup(settings_url)
-        logger.info(f"Cache backend setup initiated with URL: {settings_url}")
-    except Exception as e:
-        logger.error(f"Failed to setup cache backend: {e}")
-        raise
-
-    return setup_awaitable
+    pass
 
 
 async def wait_ready(timeout: float = DEFAULT_READINESS_TIMEOUT) -> None:
@@ -106,31 +84,7 @@ async def wait_ready(timeout: float = DEFAULT_READINESS_TIMEOUT) -> None:
         >>> await wait_ready()
         >>> await wait_ready(timeout=10.0)
     """
-    probe_key = f"{_full_prefix()}{PROBE_KEY_SUFFIX}"
-
-    try:
-        # Set probe value
-        await _cache.set(probe_key, PROBE_VALUE, expire=PROBE_EXPIRE_SECONDS)
-        logger.debug(f"Set readiness probe key: {probe_key}")
-
-        # Verify probe value
-        retrieved_value = await _cache.get(probe_key)
-
-        if retrieved_value != PROBE_VALUE:
-            error_msg = (
-                f"Cache readiness probe failed. Expected '{PROBE_VALUE}', got '{retrieved_value}'"
-            )
-            logger.error(error_msg)
-            raise RuntimeError(error_msg)
-
-        logger.info("Cache readiness probe successful")
-
-    except Exception as e:
-        if isinstance(e, RuntimeError):
-            raise
-        error_msg = f"Cache readiness probe encountered error: {e}"
-        logger.error(error_msg)
-        raise RuntimeError(error_msg) from e
+    pass
 
 
 async def shutdown_cache() -> None:

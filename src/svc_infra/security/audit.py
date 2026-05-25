@@ -92,11 +92,6 @@ class InMemoryAuditLogStore:
         self._events.append(event)
         return event
 
-    def list(self, *, tenant_id: str | None = None, limit: int | None = None) -> list[AuditEvent]:
-        out = [e for e in self._events if tenant_id is None or e.tenant_id == tenant_id]
-        if limit is not None:
-            return out[-int(limit) :]
-        return out
 
 
 async def append_audit_event(

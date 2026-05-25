@@ -80,16 +80,5 @@ def install_graceful_shutdown(app: FastAPI, *, grace_seconds: float | None = Non
     # Preserve any existing lifespan and wrap it so our drain runs on shutdown.
     previous_lifespan = getattr(app.router, "lifespan_context", None)
 
-    @asynccontextmanager
-    async def _lifespan(a: FastAPI):
-        # Startup: initialize inflight counter
-        a.state._inflight_requests = 0
-        if previous_lifespan is not None:
-            async with previous_lifespan(a):
-                yield
-        else:
-            yield
-        # Shutdown: wait for in-flight requests to drain (up to grace period)
-        await _wait_for_drain(a, g)
 
     app.router.lifespan_context = _lifespan

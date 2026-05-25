@@ -39,8 +39,6 @@ def add_sql_resources(app: FastAPI, resources: Sequence[SqlResource]) -> None:
 
         if r.tenant_field:
             # wrap service factory/instance through tenant router
-            def _factory():
-                return svc
 
             router = make_tenant_crud_router_plus_sql(
                 model=r.model,
@@ -82,36 +80,11 @@ def add_sql_db(app: FastAPI, *, url: str | None = None, dsn_env: str = "SQL_URL"
 
     if url:
 
-        @asynccontextmanager
-        async def lifespan_with_url(_app: FastAPI):
-            initialize_session(url)
-            try:
-                if existing_lifespan is not None:
-                    async with existing_lifespan(_app):
-                        yield
-                else:
-                    yield
-            finally:
-                await dispose_session()
 
         app.router.lifespan_context = lifespan_with_url
         return
 
     # Use lifespan context manager instead of deprecated on_event
-    @asynccontextmanager
-    async def lifespan_from_env(_app: FastAPI):
-        env_url = os.getenv(dsn_env)
-        if not env_url:
-            raise RuntimeError(f"Missing environment variable {dsn_env} for database URL")
-        initialize_session(env_url)
-        try:
-            if existing_lifespan is not None:
-                async with existing_lifespan(_app):
-                    yield
-            else:
-                yield
-        finally:
-            await dispose_session()
 
     app.router.lifespan_context = lifespan_from_env
 
@@ -141,20 +114,7 @@ def setup_sql(
 
     Idempotent guard: ensures we don't re-run DB init if setup_sql() is called twice.
     """
-    # ---- idempotency guard (play nice with tests / multiple imports) ----
-    if getattr(app.state, "_sql_setup_done", False):
-        # Already wired; you may still add more resources explicitly if needed.
-        # But we avoid re-configuring lifecycle & health.
-        add_sql_resources(app, resources)
-        return
-
-    add_sql_db(app, url=url, dsn_env=dsn_env)
-    add_sql_resources(app, resources)
-
-    if include_health:
-        add_sql_health(app, prefix=health_prefix, include_in_schema=False)
-
-    app.state._sql_setup_done = True
+    pass
 
 
 __all__ = ["add_sql_resources", "add_sql_db", "add_sql_health"]

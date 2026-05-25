@@ -36,9 +36,6 @@ class IdempotencyMiddleware:
         self.header_name = header_name.lower()
         self.skip_paths = skip_paths or []
 
-    def _cache_key(self, method: str, path: str, idkey: str) -> str:
-        sig = hashlib.sha256((method + "|" + path + "|" + idkey).encode()).hexdigest()
-        return f"idmp:{sig}"
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope.get("type") != "http":
@@ -128,13 +125,6 @@ class IdempotencyMiddleware:
         # This is required for streaming responses on ASGI spec < 2.4.
         body_sent = False
 
-        async def replay_receive():
-            nonlocal body_sent
-            if not body_sent:
-                body_sent = True
-                return {"type": "http.request", "body": body, "more_body": False}
-            # After body is sent, forward to original receive for disconnect detection
-            return await receive()
 
         # Capture response for caching
         response_started = False
@@ -142,17 +132,6 @@ class IdempotencyMiddleware:
         response_headers: list = []
         response_body_parts = []
 
-        async def capture_send(message):
-            nonlocal response_started, response_status, response_headers
-            if message["type"] == "http.response.start":
-                response_started = True
-                response_status = message.get("status", 200)
-                response_headers = list(message.get("headers", []))
-            elif message["type"] == "http.response.body":
-                body_chunk = message.get("body", b"")
-                if body_chunk:
-                    response_body_parts.append(body_chunk)
-            await send(message)
 
         await self.app(scope, replay_receive, capture_send)
 
@@ -169,35 +148,7 @@ class IdempotencyMiddleware:
                 media_type=media_type,
             )
 
-    async def _send_json_response(self, send, status: int, content: dict) -> None:
-        body = json.dumps(content).encode("utf-8")
-        await send(
-            {
-                "type": "http.response.start",
-                "status": status,
-                "headers": [(b"content-type", b"application/json")],
-            }
-        )
-        await send({"type": "http.response.body", "body": body, "more_body": False})
 
-    async def _send_cached_response(self, send, existing) -> None:
-        headers = [(k.encode(), v.encode()) for k, v in (existing.headers or {}).items()]
-        if existing.media_type:
-            headers.append((b"content-type", existing.media_type.encode()))
-        await send(
-            {
-                "type": "http.response.start",
-                "status": existing.status,
-                "headers": headers,
-            }
-        )
-        await send(
-            {
-                "type": "http.response.body",
-                "body": base64.b64decode(existing.body_b64),
-                "more_body": False,
-            }
-        )
 
 
 async def require_idempotency_key(

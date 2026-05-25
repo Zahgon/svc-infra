@@ -73,67 +73,12 @@ def _resolve_docs_dir(ctx: click.Context) -> Path | None:
 
 
 class DocsGroup(TyperGroup):
-    def list_commands(self, ctx: click.Context) -> list[str]:
-        names: list[str] = list(super().list_commands(ctx) or [])
-        dir_to_use = _resolve_docs_dir(ctx)
-        fs = _discover_fs_topics(dir_to_use) if dir_to_use else {}
-        pkg = _discover_pkg_topics()
-        names.extend(fs.keys())
-        names.extend([k for k in pkg.keys() if k not in fs])
-        return sorted(set(names))
 
-    def get_command(self, ctx: click.Context, name: str) -> click.Command | None:
-        cmd = super().get_command(ctx, name)
-        if cmd is not None:
-            return cmd
-
-        key = _norm(name)
-
-        dir_to_use = _resolve_docs_dir(ctx)
-        fs = _discover_fs_topics(dir_to_use) if dir_to_use else {}
-        if key in fs:
-            file_path = fs[key]
-
-            @click.command(name=name)
-            def _show_fs() -> None:
-                click.echo(file_path.read_text(encoding="utf-8", errors="replace"))
-
-            return _show_fs
-
-        pkg = _discover_pkg_topics()
-        if key in pkg:
-            file_path = pkg[key]
-
-            @click.command(name=name)
-            def _show_pkg() -> None:
-                click.echo(file_path.read_text(encoding="utf-8", errors="replace"))
-
-            return _show_pkg
-
-        return None
 
 
 def register(app: typer.Typer) -> None:
     docs_app = typer.Typer(no_args_is_help=True, add_completion=False, cls=DocsGroup)
 
-    @docs_app.callback(invoke_without_command=True)
-    def _docs_options() -> None:
-        # No group-level options; dynamic commands and 'show' handle topics.
-        return None
 
-    @docs_app.command("show", help="Show docs for a topic (alternative to dynamic subcommand)")
-    def show(topic: str) -> None:
-        key = _norm(topic)
-        ctx = click.get_current_context()
-        dir_to_use = _resolve_docs_dir(ctx)
-        fs = _discover_fs_topics(dir_to_use) if dir_to_use else {}
-        if key in fs:
-            typer.echo(fs[key].read_text(encoding="utf-8", errors="replace"))
-            return
-        pkg = _discover_pkg_topics()
-        if key in pkg:
-            typer.echo(pkg[key].read_text(encoding="utf-8", errors="replace"))
-            return
-        raise typer.BadParameter(f"Unknown topic: {topic}")
 
     app.add_typer(docs_app, name="docs")

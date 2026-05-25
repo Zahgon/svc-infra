@@ -112,66 +112,7 @@ def add_admin(
 
     user_getter = impersonation_user_getter
 
-    @r.post(
-        "/impersonate/start",
-        status_code=204,
-        dependencies=[RequirePermission("admin.impersonate")],
-    )
-    async def start_impersonation(
-        body: dict,
-        request: Request,
-        response: Response,
-        session: SqlSessionDep,
-        identity: Identity,
-    ):
-        target_id = (body or {}).get("user_id")
-        reason = (body or {}).get("reason", "")
-        if not target_id:
-            raise HTTPException(422, "user_id_required")
-        # Load target for validation (custom getter or default)
-        _res = (
-            user_getter(request, target_id)
-            if user_getter
-            else _default_user_getter(request, target_id, session)
-        )
-        target = await _res if inspect.isawaitable(_res) else _res
-        actor: Principal = identity
-        payload = {
-            "actor_id": getattr(getattr(actor, "user", None), "id", None),
-            "target_id": str(getattr(target, "id", target_id)),
-            "iat": int(time.time()),
-            "exp": int(time.time()) + _ttl,
-            "nonce": _b64u(os.urandom(8)),
-        }
-        token = _sign(payload, secret=_secret)
-        response.set_cookie(
-            key=_cookie,
-            value=token,
-            httponly=True,
-            samesite="lax",
-            secure=(env in ("prod", "production")),
-            path="/",
-            max_age=_ttl,
-        )
-        logger.info(
-            "admin.impersonation.started",
-            extra={
-                "actor_id": payload["actor_id"],
-                "target_id": payload["target_id"],
-                "reason": reason,
-                "expires_in": _ttl,
-            },
-        )
-        # Re-compose override now to wrap any late overrides set by tests/harness
-        try:
-            _compose_override()
-        except Exception:
-            pass
 
-    @r.post("/impersonate/stop", status_code=204)
-    async def stop_impersonation(response: Response):
-        response.delete_cookie(_cookie, path="/")
-        logger.info("admin.impersonation.stopped")
 
     app.include_router(r)
 
@@ -185,43 +126,6 @@ def add_admin(
         else:
             dep_provider = existing or _current_principal
 
-        async def _override_current_principal(
-            request: Request,
-            session: SqlSessionDep,
-            base: Principal = Depends(dep_provider),
-        ) -> Principal:
-            token = request.cookies.get(_cookie) if request else None
-            if not token:
-                return base
-            try:
-                payload = _verify(token, secret=_secret)
-            except Exception:
-                return base
-            # Load target user
-            target_id = payload.get("target_id")
-            if not target_id:
-                return base
-            # Preserve actor roles/claims so permissions remain that of the actor
-            actor_user = getattr(base, "user", None)
-            actor_roles = getattr(actor_user, "roles", []) or []
-            _res = (
-                user_getter(request, target_id)
-                if user_getter
-                else _default_user_getter(request, target_id, session)
-            )
-            target = await _res if inspect.isawaitable(_res) else _res
-            # Swap user but keep actor for audit if needed
-            base.actor = getattr(base, "user", None)  # type: ignore[attr-defined]
-            # If target lacks roles, inherit actor roles to maintain permission checks
-            try:
-                if not getattr(target, "roles", None):
-                    target.roles = actor_roles
-            except Exception:
-                # Best-effort; if target object is immutable, fallback by wrapping
-                target = SimpleNamespace(id=getattr(target, "id", target_id), roles=actor_roles)
-            base.user = target
-            base.via = "impersonated"
-            return base
 
         app.dependency_overrides[_current_principal] = _override_current_principal
         _override_current_principal._is_admin_impersonation_override = True  # type: ignore[attr-defined]

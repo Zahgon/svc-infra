@@ -84,11 +84,6 @@ class HandlerTimeoutMiddleware:
         # Track if response has started (headers sent)
         response_started = False
 
-        async def send_wrapper(message: dict) -> None:
-            nonlocal response_started
-            if message.get("type") == "http.response.start":
-                response_started = True
-            await send(message)
 
         try:
             await asyncio.wait_for(
@@ -178,16 +173,5 @@ class BodyReadTimeoutMiddleware:
         # This is required for streaming responses on ASGI spec < 2.4.
         body_sent = False
 
-        async def _replay_receive() -> dict[str, Any]:
-            nonlocal body_sent
-            if not body_sent:
-                body_sent = True
-                return {
-                    "type": "http.request",
-                    "body": bytes(buffered),
-                    "more_body": False,
-                }
-            # After body is sent, forward to original receive for disconnect detection
-            return dict(await receive())
 
         await self.app(scope, _replay_receive, send)

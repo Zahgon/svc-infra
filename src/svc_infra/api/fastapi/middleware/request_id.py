@@ -24,12 +24,6 @@ class RequestIdMiddleware:
         rid = headers.get(self.header_name) or uuid4().hex
         token = request_id_ctx.set(rid)
 
-        async def send_with_request_id(message: Message) -> None:
-            if message["type"] == "http.response.start":
-                # Add request ID to response headers
-                response_headers = MutableHeaders(scope=message)
-                response_headers.append(self.header_name, rid)
-            await send(message)
 
         try:
             await self.app(scope, receive, send_with_request_id)

@@ -30,12 +30,6 @@ class InMemoryInboxStore:
         self._keys[key] = now + ttl_seconds
         return True
 
-    def purge_expired(self) -> int:
-        now = time.time()
-        to_del = [k for k, e in self._keys.items() if e <= now]
-        for k in to_del:
-            self._keys.pop(k, None)
-        return len(to_del)
 
     def is_marked(self, key: str) -> bool:
         now = time.time()

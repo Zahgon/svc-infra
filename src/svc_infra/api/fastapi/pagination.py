@@ -106,13 +106,7 @@ class PaginationContext(Generic[T]):
             return self.limit_override or self.page_params.page_size
         return 50
 
-    @property
-    def page(self) -> int | None:
-        return self.page_params.page if (self.allow_page and self.page_params) else None
 
-    @property
-    def page_size(self) -> int | None:
-        return self.page_params.page_size if (self.allow_page and self.page_params) else None
 
     @property
     def offset(self) -> int:
@@ -131,13 +125,6 @@ class PaginationContext(Generic[T]):
             return Paginated[T](items=items, next_cursor=next_cursor, total=total)
         return items
 
-    def next_cursor_from_last(
-        self, items: Sequence[T], *, key: Callable[[T], str | int]
-    ) -> str | None:
-        if not items:
-            return None
-        last_key = key(items[-1])
-        return _encode_cursor({"after": last_key})
 
 
 _pagination_ctx: contextvars.ContextVar[PaginationContext | None] = contextvars.ContextVar(
@@ -230,126 +217,22 @@ def make_pagination_injector(
     # Cursor-only (common case)
     if allow_cursor and not allow_page and not include_filters:
 
-        async def _inject_cursor(
-            request: Request,
-            cursor: str | None = Query(None),
-            limit: int = Query(default_limit, ge=1, le=max_limit),
-        ):
-            cur = CursorParams(cursor=cursor, limit=limit)
-            _pagination_ctx.set(
-                PaginationContext(
-                    envelope=envelope,
-                    allow_cursor=True,
-                    allow_page=False,
-                    cursor_params=cur,
-                    page_params=None,
-                    filters=None,
-                )
-            )
-            return None
 
         return _inject_cursor
 
     # Cursor + filters
     if allow_cursor and not allow_page and include_filters:
 
-        async def _inject_cursor_with_filters(
-            request: Request,
-            cursor: str | None = Query(None),
-            limit: int = Query(default_limit, ge=1, le=max_limit),
-            q: str | None = Query(None),
-            sort: str | None = Query(None),
-            created_after: str | None = Query(None),
-            created_before: str | None = Query(None),
-            updated_after: str | None = Query(None),
-            updated_before: str | None = Query(None),
-        ):
-            cur = CursorParams(cursor=cursor, limit=limit)
-            flt = FilterParams(
-                q=q,
-                sort=sort,
-                created_after=created_after,
-                created_before=created_before,
-                updated_after=updated_after,
-                updated_before=updated_before,
-            )
-            _pagination_ctx.set(
-                PaginationContext(
-                    envelope=envelope,
-                    allow_cursor=True,
-                    allow_page=False,
-                    cursor_params=cur,
-                    page_params=None,
-                    filters=flt,
-                )
-            )
-            return None
 
         return _inject_cursor_with_filters
 
     # Page-only
     if not allow_cursor and allow_page:
 
-        async def _inject_page(
-            request: Request,
-            page: int = Query(1, ge=1),
-            page_size: int = Query(default_limit, ge=1, le=max_limit),
-        ):
-            pag = PageParams(page=page, page_size=page_size)
-            _pagination_ctx.set(
-                PaginationContext(
-                    envelope=envelope,
-                    allow_cursor=False,
-                    allow_page=True,
-                    cursor_params=None,
-                    page_params=pag,
-                    filters=None,
-                )
-            )
-            return None
 
         return _inject_page
 
     # Both cursor + page (rare; exposes all)
-    async def _inject_all(
-        request: Request,
-        cursor: str | None = Query(None),
-        limit: int = Query(default_limit, ge=1, le=max_limit),
-        page: int = Query(1, ge=1),
-        page_size: int = Query(default_limit, ge=1, le=max_limit),
-        q: str | None = Query(None),
-        sort: str | None = Query(None),
-        created_after: str | None = Query(None),
-        created_before: str | None = Query(None),
-        updated_after: str | None = Query(None),
-        updated_before: str | None = Query(None),
-    ):
-        cur = CursorParams(cursor=cursor, limit=limit) if allow_cursor else None
-        pag = PageParams(page=page, page_size=page_size) if allow_page else None
-        flt = (
-            FilterParams(
-                q=q,
-                sort=sort,
-                created_after=created_after,
-                created_before=created_before,
-                updated_after=updated_after,
-                updated_before=updated_before,
-            )
-            if include_filters
-            else None
-        )
-
-        _pagination_ctx.set(
-            PaginationContext(
-                envelope=envelope,
-                allow_cursor=allow_cursor,
-                allow_page=allow_page,
-                cursor_params=cur,
-                page_params=pag,
-                filters=flt,
-            )
-        )
-        return None
 
     return _inject_all
 

@@ -24,9 +24,6 @@ def get_auth_state() -> tuple[type, Callable[[], Any], str]:
     return _UserModel, _GetStrategy, _AuthPrefix
 
 
-def set_user_scope_resolver(fn: Callable[[Any], list[str]]):
-    global _UserScopeResolver
-    _UserScopeResolver = fn
 
 
 def get_user_scope_resolver() -> Callable[[Any], list[str]]:

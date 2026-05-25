@@ -71,22 +71,11 @@ def has_permission(principal: Identity, permission: str) -> bool:
 def RequirePermission(*needed: str):
     """FastAPI dependency enforcing all listed permissions are present."""
 
-    async def _guard(principal: Identity):
-        perms = principal_permissions(principal)
-        missing = [p for p in needed if p not in perms]
-        if missing:
-            raise HTTPException(403, f"missing_permissions:{','.join(missing)}")
-        return principal
 
     return Depends(_guard)
 
 
 def RequireAnyPermission(*candidates: str):
-    async def _guard(principal: Identity):
-        perms = principal_permissions(principal)
-        if not (perms & set(candidates)):
-            raise HTTPException(403, "insufficient_permissions")
-        return principal
 
     return Depends(_guard)
 
@@ -96,11 +85,6 @@ ABACPredicate = Callable[[Identity, Any], bool | Awaitable[bool]]
 
 
 def owns_resource(attr: str = "owner_id") -> ABACPredicate:
-    def _predicate(principal: Identity, resource: Any) -> bool:
-        user = getattr(principal, "user", None)
-        uid = getattr(user, "id", None)
-        rid = getattr(resource, attr, None) or getattr(resource, "user_id", None)
-        return bool(uid is not None and rid is not None and str(uid) == str(rid))
 
     return _predicate
 
@@ -153,14 +137,6 @@ def RequireABAC(
     providers, wire only in the dependency and re-fetch via the dependency override or request.state.
     """
 
-    async def _guard(principal: Identity, resource: Any = Depends(resource_getter)):
-        perms = principal_permissions(principal)
-        if permission not in perms:
-            raise HTTPException(403, f"missing_permissions:{permission}")
-        ok = await _maybe_await(predicate(principal, resource))
-        if not ok:
-            raise HTTPException(403, "forbidden")
-        return principal
 
     return Depends(_guard)
 

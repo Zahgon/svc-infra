@@ -63,63 +63,7 @@ async def authorize(
     Returns {"authorize_url": "..."} — the client opens this URL. The server
     does not redirect directly to avoid CORS issues with API-first applications.
     """
-    settings = get_connect_settings()
-    _check_rate_limit(f"authorize:{principal.user.id}")
-
-    if provider is None and mcp_server_url is None:
-        raise HTTPException(400, "Either 'provider' or 'mcp_server_url' is required")
-
-    effective_redirect = redirect_uri or settings.connect_default_redirect_uri
-    if effective_redirect:
-        require_https = not effective_redirect.startswith(("pulse-app://", "http://localhost"))
-        validate_redirect(
-            effective_redirect,
-            settings.allowed_hosts(),
-            require_https=require_https,
-        )
-
-    if mcp_server_url is not None:
-        try:
-            resolved_provider = await _mcp_discovery.discover(
-                mcp_server_url, api_base=settings.connect_api_base or None
-            )
-            _default_registry.register(resolved_provider)
-            provider = resolved_provider.name
-        except MCPOAuthNotSupported as exc:
-            raise HTTPException(422, f"MCP OAuth not supported by this server: {exc}") from exc
-    else:
-        _rp = _default_registry.get(provider)  # type: ignore[arg-type]
-        if _rp is None:
-            raise HTTPException(404, f"Provider '{provider}' not registered")
-        resolved_provider = _rp
-
-    pkce_verifier, pkce_challenge = generate_pkce_pair()
-    state_value = generate_state()
-    expires_at = datetime.now(UTC) + timedelta(seconds=settings.connect_state_ttl_seconds)
-
-    token_manager = get_connect_token_manager()
-    oauth_state = OAuthState(
-        state=state_value,
-        pkce_verifier=token_manager._encrypt(pkce_verifier),
-        provider=provider,
-        connection_id=connection_id,
-        user_id=principal.user.id,
-        redirect_uri=effective_redirect,
-        expires_at=expires_at,
-    )
-    db.add(oauth_state)
-    await db.flush()
-
-    scope_list = scopes.split() if scopes else None
-    return {
-        "authorize_url": build_authorize_url(
-            resolved_provider,
-            state=state_value,
-            pkce_challenge=pkce_challenge,
-            redirect_uri=f"{settings.connect_api_base}/connect/callback/{provider}",
-            scopes=scope_list,
-        )
-    }
+    pass
 
 
 @connect_router.get("/callback/{provider}")
@@ -271,30 +215,4 @@ async def get_token(
 
     Returns 404 if no token is stored; 502 if refresh fails.
     """
-    token_manager = get_connect_token_manager()
-    token = await token_manager.get_valid_token(
-        db,
-        connection_id=connection_id,
-        user_id=principal.user.id,
-        provider=provider,
-    )
-
-    if token is None:
-        row = await token_manager.get(
-            db,
-            connection_id=connection_id,
-            user_id=principal.user.id,
-            provider=provider,
-        )
-        if row is None:
-            raise HTTPException(404, "No token stored for this connection")
-        raise HTTPException(502, "Token refresh failed")
-
-    row = await token_manager.get(
-        db,
-        connection_id=connection_id,
-        user_id=principal.user.id,
-        provider=provider,
-    )
-    expires_at_str = row.expires_at.isoformat() if row and row.expires_at else None
-    return {"token": token, "expires_at": expires_at_str}
+    pass

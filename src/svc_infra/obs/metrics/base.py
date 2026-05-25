@@ -88,5 +88,3 @@ def histogram(
     return _mk_metric("Histogram", name, doc, labels, **kwargs)
 
 
-def summary(name: str, doc: str, labels: Iterable[str] | None = None):
-    return _mk_metric("Summary", name, doc, labels)

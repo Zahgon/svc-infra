@@ -57,9 +57,6 @@ class RedisSchedulerLeader:
         except Exception as exc:
             logger.debug("Redis scripting unavailable for scheduler leadership: %s", exc)
 
-    @property
-    def heartbeat_interval_seconds(self) -> float:
-        return max(1.0, self._lease_seconds / 3)
 
     def ensure_leader(self) -> bool:
         if self._renew():

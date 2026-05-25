@@ -34,17 +34,6 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
-        async def _send(message):
-            if message.get("type") == "http.response.start":
-                headers = message.setdefault("headers", [])
-                existing = {k.decode(): v.decode() for k, v in headers}
-                merged = {**SECURE_DEFAULTS, **existing, **self.overrides}
-                # rebuild headers list
-                new_headers = []
-                for k, v in merged.items():
-                    new_headers.append((k.encode(), v.encode()))
-                message["headers"] = new_headers
-            await send(message)
 
         await self.app(scope, receive, _send)
 

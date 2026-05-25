@@ -21,8 +21,6 @@ class NoSqlService:
     async def pre_update(self, data: dict[str, Any]) -> dict[str, Any]:
         return data
 
-    async def list(self, db, *, limit: int, offset: int, sort=None):
-        return await self.repo.list(db, limit=limit, offset=offset, sort=sort)
 
     async def count(self, db) -> int:
         return await self.repo.count(db)

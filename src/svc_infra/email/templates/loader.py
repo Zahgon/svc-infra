@@ -245,16 +245,7 @@ class EmailTemplateLoader:
     @staticmethod
     def _wrap_text(value: str, width: int = 70) -> str:
         """Wrap text to specified width."""
-        import textwrap
-
-        lines = value.split("\n")
-        wrapped = []
-        for line in lines:
-            if len(line) > width:
-                wrapped.extend(textwrap.wrap(line, width=width))
-            else:
-                wrapped.append(line)
-        return "\n".join(wrapped)
+        pass
 
     @classmethod
     def _html_to_text(cls, html_content: str) -> str:
@@ -282,19 +273,10 @@ class EmailTemplateLoader:
         text = re.sub(r"</?(p|div|tr|table|section|article)[^>]*>", "\n", text, flags=re.I)
 
         # Convert headers to uppercase text
-        def header_to_text(match: re.Match[str]) -> str:
-            content = cls._strip_html(match.group(1))
-            return f"\n\n{content.upper()}\n{'=' * len(content)}\n"
 
         text = re.sub(r"<h[1-6][^>]*>(.*?)</h[1-6]>", header_to_text, text, flags=re.DOTALL | re.I)
 
         # Convert links to markdown-style
-        def link_to_text(match: re.Match[str]) -> str:
-            href = match.group(1)
-            content = cls._strip_html(match.group(2))
-            if content and content != href:
-                return f"{content} ({href})"
-            return href
 
         text = re.sub(
             r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',

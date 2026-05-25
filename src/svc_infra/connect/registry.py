@@ -64,7 +64,7 @@ class ConnectRegistry:
 
     def list(self) -> list[OAuthProvider]:
         """Return all registered providers."""
-        return list(self._providers.values())
+        pass
 
 
 registry = ConnectRegistry()

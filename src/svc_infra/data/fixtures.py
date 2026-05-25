@@ -33,8 +33,6 @@ def make_on_load_fixtures(
 ) -> Callable[[], Awaitable[None]]:
     """Return an async callable suitable for add_data_lifecycle(on_load_fixtures=...)."""
 
-    async def _runner() -> None:
-        await run_fixtures(loaders, run_once_file=run_once_file)
 
     return _runner
 

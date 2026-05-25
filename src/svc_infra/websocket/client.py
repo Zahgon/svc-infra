@@ -166,15 +166,7 @@ class WebSocketClient:
             WebSocketError: If not connected
             ConnectionClosedError: If connection is closed
         """
-        if not self._connection:
-            raise WebSocketError("Not connected")
-        try:
-            result = await self._connection.recv()
-            return str(result) if isinstance(result, str) else bytes(result)
-        except ConnectionClosedOK:
-            raise ConnectionClosedError(1000, "Normal closure")
-        except ConnectionClosed as e:
-            raise ConnectionClosedError(e.code, e.reason) from e
+        pass
 
     async def recv_json(self) -> Any:
         """Receive and parse JSON message.
@@ -187,10 +179,7 @@ class WebSocketClient:
             ConnectionClosedError: If connection is closed
             json.JSONDecodeError: If message is not valid JSON
         """
-        data = await self.recv()
-        if isinstance(data, bytes):
-            data = data.decode("utf-8")
-        return json.loads(data)
+        pass
 
     async def __aiter__(self) -> AsyncIterator[str | bytes]:
         """Iterate over incoming messages until closed.
@@ -214,7 +203,7 @@ class WebSocketClient:
     @property
     def is_connected(self) -> bool:
         """Check if connection is open."""
-        return self._connection is not None and not self._closed
+        pass
 
     @property
     def latency(self) -> float:
@@ -222,7 +211,7 @@ class WebSocketClient:
 
         Returns 0.0 if not connected or no ping has been sent.
         """
-        return self._connection.latency if self._connection else 0.0
+        pass
 
 
 @asynccontextmanager
@@ -258,26 +247,4 @@ async def websocket_connect(
             except ConnectionClosedError:
                 continue  # Will reconnect
     """
-    if auto_reconnect:
-        # Use websockets' built-in reconnection iterator
-        cfg = config or get_default_config()
-        async for connection in connect(
-            url,
-            additional_headers=headers or {},
-            open_timeout=cfg.open_timeout,
-            ping_interval=cfg.ping_interval,
-            ping_timeout=cfg.ping_timeout,
-            close_timeout=cfg.close_timeout,
-            max_size=cfg.max_message_size,
-        ):
-            client = WebSocketClient(url, config=config, headers=headers)
-            client._connection = connection
-            client._closed = False
-            yield client
-    else:
-        client = WebSocketClient(url, config=config, headers=headers)
-        await client.connect()
-        try:
-            yield client
-        finally:
-            await client.close()
+    pass

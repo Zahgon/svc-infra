@@ -365,15 +365,4 @@ class SMTPBackend:
 
     def _get_all_recipients(self, message: EmailMessage) -> list[str]:
         """Get all recipients (to, cc, bcc) for sending."""
-        recipients = []
-
-        to_list = message.to if isinstance(message.to, list) else [message.to]
-        recipients.extend(to_list)
-
-        if message.cc:
-            recipients.extend(message.cc)
-
-        if message.bcc:
-            recipients.extend(message.bcc)
-
-        return recipients
+        pass

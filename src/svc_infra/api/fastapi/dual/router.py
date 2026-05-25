@@ -34,34 +34,6 @@ class DualAPIRouter(APIRouter):
 
         safe_methods = {"GET", "HEAD", "OPTIONS"}
 
-        def decorator(func):
-            if is_rootish:
-                # primary root
-                self.add_api_route(
-                    "",
-                    func,
-                    methods=methods,
-                    include_in_schema=show_in_schema,
-                    **kwargs,
-                )
-                # only add the "/" twin for *safe* methods
-                if {m.upper() for m in methods} <= safe_methods:
-                    self.add_api_route(
-                        "/", func, methods=methods, include_in_schema=False, **kwargs
-                    )
-                return func
-
-            # non-root unchanged
-            self.add_api_route(
-                primary,
-                func,
-                methods=methods,
-                include_in_schema=show_in_schema,
-                **kwargs,
-            )
-            if alt != primary:
-                self.add_api_route(alt, func, methods=methods, include_in_schema=False, **kwargs)
-            return func
 
         return decorator
 
@@ -91,11 +63,7 @@ class DualAPIRouter(APIRouter):
     def put(self, path: str, *_, show_in_schema: bool = True, **kwargs: Any):
         return self._dual_decorator(path, ["PUT"], show_in_schema=show_in_schema, **kwargs)
 
-    def options(self, path: str, *_, show_in_schema: bool = True, **kwargs: Any):
-        return self._dual_decorator(path, ["OPTIONS"], show_in_schema=show_in_schema, **kwargs)
 
-    def head(self, path: str, *_, show_in_schema: bool = True, **kwargs: Any):
-        return self._dual_decorator(path, ["HEAD"], show_in_schema=show_in_schema, **kwargs)
 
     def list(
         self,
@@ -118,29 +86,7 @@ class DualAPIRouter(APIRouter):
         - Works with your OpenAPI mutators which already attach the shared params.
         - Per-route opt-out of OpenAPI param auto-attach: openapi_extra={"x_no_auto_pagination": True}
         """
-        # pick response model
-        response_model: Any
-        if envelope:
-            response_model = Paginated[model]  # type: ignore[valid-type]
-        else:
-            response_model = list[model]  # type: ignore[valid-type]
-
-        injector = make_pagination_injector(
-            envelope=envelope,
-            allow_cursor=cursor,
-            allow_page=page,
-            default_limit=default_limit,
-            max_limit=max_limit,
-        )
-
-        # ensure our injector runs; don't mutate caller's dependencies
-        deps = list(kwargs.get("dependencies") or [])
-        deps.append(Depends(injector))
-        kwargs["dependencies"] = deps
-        kwargs["response_model"] = kwargs.get("response_model") or response_model
-
-        # we still want the dual-registration behavior
-        return self._dual_decorator(path, ["GET"], show_in_schema=show_in_schema, **kwargs)
+        pass
 
     # ---------- WebSocket ----------
 
@@ -152,17 +98,5 @@ class DualAPIRouter(APIRouter):
         primary = _norm_primary(path or "")
         alt = _alt_with_slash(path or "")
 
-        def decorator(func: Callable[..., Any]):
-            # Signature must accept (websocket: WebSocket, ...)
-            if "dependencies" in kwargs:
-                # FastAPI's add_api_websocket_route also accepts dependencies, tags, name, etc.
-                self.add_api_websocket_route(primary, func, **kwargs)
-                if alt != primary:
-                    self.add_api_websocket_route(alt, func, **kwargs)
-            else:
-                self.add_api_websocket_route(primary, func, **kwargs)
-                if alt != primary:
-                    self.add_api_websocket_route(alt, func, **kwargs)
-            return func
 
         return decorator

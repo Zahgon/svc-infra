@@ -155,12 +155,7 @@ def _apply_default_docs_to_routes(
     router, default_summary: str | None, default_description: str | None
 ) -> None:
     """Apply default summary and description to routes that don't have them."""
-    for r in getattr(router, "routes", []):
-        if isinstance(r, APIRoute):
-            if not r.summary and default_summary:
-                r.summary = default_summary
-            if not r.description and default_description:
-                r.description = default_description
+    pass
 
 
 def _build_include_kwargs(module: ModuleType, prefix: str, force_include: bool) -> dict:

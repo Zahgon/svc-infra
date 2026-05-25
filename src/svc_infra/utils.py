@@ -101,48 +101,6 @@ def deprecated(
         'result'
     """
 
-    def decorator(func: F) -> F:
-        # Build the warning message
-        name = getattr(func, "__qualname__", getattr(func, "__name__", str(func)))
-        message = f"{name} is deprecated since version {version}."
-
-        if removal_version:
-            message += f" It will be removed in version {removal_version}."
-
-        message += f" {reason}"
-
-        if isinstance(func, type):
-            # Handle class deprecation
-            original_init = func.__init__  # type: ignore[misc]
-
-            @functools.wraps(original_init)
-            def new_init(self: Any, *args: Any, **kwargs: Any) -> None:
-                warnings.warn(message, DeprecatedWarning, stacklevel=stacklevel)
-                original_init(self, *args, **kwargs)
-
-            func.__init__ = new_init  # type: ignore[misc]
-
-            # Add deprecation info to docstring
-            if func.__doc__:
-                func.__doc__ = f".. deprecated:: {version}\n   {reason}\n\n{func.__doc__}"
-            else:
-                func.__doc__ = f".. deprecated:: {version}\n   {reason}"
-
-            return func  # type: ignore[return-value]
-        else:
-            # Handle function deprecation
-            @functools.wraps(func)
-            def wrapper(*args: Any, **kwargs: Any) -> Any:
-                warnings.warn(message, DeprecatedWarning, stacklevel=stacklevel)
-                return func(*args, **kwargs)
-
-            # Add deprecation info to docstring
-            if wrapper.__doc__:
-                wrapper.__doc__ = f".. deprecated:: {version}\n   {reason}\n\n{wrapper.__doc__}"
-            else:
-                wrapper.__doc__ = f".. deprecated:: {version}\n   {reason}"
-
-            return wrapper  # type: ignore[return-value]
 
     return decorator
 

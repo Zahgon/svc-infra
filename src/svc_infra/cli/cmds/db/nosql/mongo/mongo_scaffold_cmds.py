@@ -36,16 +36,7 @@ def cmd_scaffold(
       • documents/<file>.py
       • schemas/<file>.py
     """
-    res = scaffold_core(
-        documents_dir=documents_dir,
-        schemas_dir=schemas_dir,
-        entity_name=entity_name,
-        overwrite=overwrite,
-        same_dir=same_dir,
-        documents_filename=documents_filename,
-        schemas_filename=schemas_filename,
-    )
-    typer.echo(res)
+    pass
 
 
 def cmd_scaffold_documents(
@@ -59,13 +50,7 @@ def cmd_scaffold_documents(
     ),
 ):
     """Scaffold only the Mongo document model (Pydantic)."""
-    res = scaffold_documents_core(
-        dest_dir=dest_dir,
-        entity_name=entity_name,
-        overwrite=overwrite,
-        documents_filename=documents_filename,
-    )
-    typer.echo(res)
+    pass
 
 
 def cmd_scaffold_schemas(
@@ -79,13 +64,7 @@ def cmd_scaffold_schemas(
     ),
 ):
     """Scaffold only the CRUD schemas (Pydantic)."""
-    res = scaffold_schemas_core(
-        dest_dir=dest_dir,
-        entity_name=entity_name,
-        overwrite=overwrite,
-        schemas_filename=schemas_filename,
-    )
-    typer.echo(res)
+    pass
 
 
 def cmd_scaffold_resources(
@@ -108,13 +87,7 @@ def cmd_scaffold_resources(
     NOTE: Indexes are now declared directly on each NoSqlResource via its `indexes`
     attribute (e.g., `[IndexModel([...]), ...]`). There is no separate index-builders hook.
     """
-    res = scaffold_resources_core(
-        dest_dir=dest_dir,
-        entity_name=entity_name,
-        filename=filename,
-        overwrite=overwrite,
-    )
-    typer.echo(res)
+    pass
 
 
 def register(app: typer.Typer) -> None:

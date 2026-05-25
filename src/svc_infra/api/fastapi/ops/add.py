@@ -18,18 +18,8 @@ def add_probes(
 
     router = public_router(prefix=prefix, tags=["ops"], include_in_schema=include_in_schema)
 
-    @router.get("/live")
-    async def live() -> JSONResponse:
-        return JSONResponse({"status": "ok"})
 
-    @router.get("/ready")
-    async def ready() -> JSONResponse:
-        # In the future, add checks (DB ping, cache ping) via DI hooks.
-        return JSONResponse({"status": "ok"})
 
-    @router.get("/startup")
-    async def startup_probe() -> JSONResponse:
-        return JSONResponse({"status": "ok"})
 
     app.include_router(router)
 
@@ -45,15 +35,6 @@ def add_maintenance_mode(
     When MAINTENANCE_MODE is truthy, all non-GET requests return 503.
     """
 
-    @app.middleware("http")
-    async def _maintenance_gate(request: Request, call_next):
-        flag = str(os.getenv(env_var, "")).lower() in {"1", "true", "yes", "on"}
-        if flag and request.method not in {"GET", "HEAD", "OPTIONS"}:
-            path = request.scope.get("path", "")
-            if exempt_prefixes and any(path.startswith(p) for p in exempt_prefixes):
-                return await call_next(request)
-            return JSONResponse({"detail": "maintenance"}, status_code=503)
-        return await call_next(request)
 
 
 def circuit_breaker_dependency(limit: int = 100, window_seconds: int = 60) -> Callable:
@@ -63,9 +44,6 @@ def circuit_breaker_dependency(limit: int = 100, window_seconds: int = 60) -> Ca
     breaker. Here, we read an env var to simulate an open breaker.
     """
 
-    async def _dep(_: Request) -> None:
-        if str(os.getenv("CIRCUIT_OPEN", "")).lower() in {"1", "true", "yes", "on"}:
-            raise HTTPException(status_code=503, detail="circuit open")
 
     return _dep
 

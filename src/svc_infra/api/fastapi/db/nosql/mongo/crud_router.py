@@ -65,83 +65,13 @@ def make_crud_router_plus_mongo(
     )
 
     # LIST
-    @router.get(
-        "",
-        response_model=page_model,
-        description=f"List items in {prefix} collection",
-    )
-    async def list_items(
-        db: DBDep,
-        lp: Annotated[LimitOffsetParams, Depends(dep_limit_offset)],
-        op: Annotated[OrderParams, Depends(dep_order)],
-        sp: Annotated[SearchParams, Depends(dep_search)],
-    ):
-        sort = _parse_sort(op.order_by or default_ordering, allowed_order_fields)
-        if sp.q and search_fields:
-            items = await service.search(
-                db,
-                q=sp.q,
-                fields=search_fields,
-                limit=lp.limit,
-                offset=lp.offset,
-                sort=sort,
-            )
-            total = await service.count_filtered(db, q=sp.q, fields=search_fields)
-        else:
-            items = await service.list(db, limit=lp.limit, offset=lp.offset, sort=sort)
-            total = await service.count(db)
-        return Page[Any].from_items(total=total, items=items, limit=lp.limit, offset=lp.offset)
 
     # GET by id
-    @router.get(
-        "/{item_id}",
-        response_model=read_model,
-        description=f"Get item from {prefix} collection",
-    )
-    async def get_item(db: DBDep, item_id: Any):
-        row = await service.get(db, item_id)
-        if not row:
-            raise HTTPException(404, "Not found")
-        return row
 
     # CREATE
-    @router.post(
-        "",
-        response_model=read_model,
-        status_code=201,
-        description=f"Create item in {prefix} collection",
-    )
-    async def create_item(db: DBDep, payload: create_schema = Body(...)):  # type: ignore[valid-type]
-        data = cast("Any", payload).model_dump(exclude_unset=True)
-        return await service.create(db, data)
 
     # UPDATE
-    @router.patch(
-        "/{item_id}",
-        response_model=read_model,
-        description=f"Update item in {prefix} collection",
-    )
-    async def update_item(
-        db: DBDep,
-        item_id: Any,
-        payload: update_schema = Body(...),  # type: ignore[valid-type]
-    ):
-        data = cast("Any", payload).model_dump(exclude_unset=True)
-        row = await service.update(db, item_id, data)
-        if not row:
-            raise HTTPException(404, "Not found")
-        return row
 
     # DELETE
-    @router.delete(
-        "/{item_id}",
-        status_code=204,
-        description=f"Delete item from {prefix} collection",
-    )
-    async def delete_item(db: DBDep, item_id: Any):
-        ok = await service.delete(db, item_id)
-        if not ok:
-            raise HTTPException(404, "Not found")
-        return
 
     return router

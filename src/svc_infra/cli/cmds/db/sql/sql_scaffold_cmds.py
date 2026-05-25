@@ -47,18 +47,7 @@ def cmd_scaffold(
     - kind=auth   → app/auth/models.py + schemas.py
     - kind=entity → app/models/<file>.py + app/schemas/<file>.py
     """
-    res = scaffold_core(
-        models_dir=models_dir,
-        schemas_dir=schemas_dir,
-        kind=cast("Kind", kind.lower()),
-        entity_name=entity_name,
-        table_name=table_name,
-        overwrite=overwrite,
-        same_dir=same_dir,
-        models_filename=models_filename,
-        schemas_filename=schemas_filename,
-    )
-    typer.echo(res)
+    pass
 
 
 def cmd_scaffold_models(
@@ -87,17 +76,7 @@ def cmd_scaffold_models(
     - kind=auth   → app/auth/models.py
     - kind=entity → app/models/<file>.py
     """
-    res = scaffold_models_core(
-        dest_dir=dest_dir,
-        kind=cast("Kind", kind.lower()),
-        entity_name=entity_name,
-        table_name=table_name,
-        include_tenant=include_tenant,
-        include_soft_delete=include_soft_delete,
-        overwrite=overwrite,
-        models_filename=models_filename,
-    )
-    typer.echo(res)
+    pass
 
 
 def cmd_scaffold_schemas(
@@ -122,15 +101,7 @@ def cmd_scaffold_schemas(
     - kind=auth   → app/auth/schemas.py
     - kind=entity → app/schemas/<file>.py
     """
-    res = scaffold_schemas_core(
-        dest_dir=dest_dir,
-        kind=cast("Kind", kind.lower()),
-        entity_name=entity_name,
-        include_tenant=include_tenant,
-        overwrite=overwrite,
-        schemas_filename=schemas_filename,
-    )
-    typer.echo(res)
+    pass
 
 
 def register(app: typer.Typer) -> None:

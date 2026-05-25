@@ -176,9 +176,6 @@ class JobRegistry:
                 return JobResult(success=True, message="Email sent")
         """
 
-        def decorator(func: HandlerFunc) -> HandlerFunc:
-            self.register(name, func)
-            return func
 
         return decorator
 
@@ -191,7 +188,7 @@ class JobRegistry:
         Returns:
             Handler function or None if not registered
         """
-        return self._handlers.get(name)
+        pass
 
     def has_handler(self, name: str) -> bool:
         """Check if a handler is registered for a job name.
@@ -202,7 +199,7 @@ class JobRegistry:
         Returns:
             True if handler exists
         """
-        return name in self._handlers
+        pass
 
     def list_handlers(self) -> list[str]:
         """Get list of all registered job handler names.
@@ -210,12 +207,12 @@ class JobRegistry:
         Returns:
             List of job names that have registered handlers
         """
-        return list(self._handlers.keys())
+        pass
 
     @property
     def handlers(self) -> dict[str, HandlerFunc]:
         """Get the internal handlers dictionary (read-only access)."""
-        return self._handlers.copy()
+        pass
 
     # -----------------------------------------------------------------------
     # Metrics (Lazy Initialization)

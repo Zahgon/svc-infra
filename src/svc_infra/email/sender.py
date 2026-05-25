@@ -384,22 +384,7 @@ class EmailSender:
             ...     user_name="John",
             ... )
         """
-        if not code and not verification_url:
-            raise ValueError("Either code or verification_url must be provided")
-
-        return await self.send(
-            to=to,
-            subject=f"Verify Your Email - {self.app_name}",
-            template="verification",
-            context={
-                "code": code,
-                "verification_url": verification_url,
-                "user_name": user_name,
-                "expires_in": expires_in,
-            },
-            from_addr=from_addr,
-            tags=tags or ["verification", "transactional"],
-        )
+        pass
 
     async def send_password_reset(
         self,
@@ -434,18 +419,7 @@ class EmailSender:
             ...     user_name="Jane",
             ... )
         """
-        return await self.send(
-            to=to,
-            subject=f"Reset Your Password - {self.app_name}",
-            template="password_reset",
-            context={
-                "reset_url": reset_url,
-                "user_name": user_name,
-                "expires_in": expires_in,
-            },
-            from_addr=from_addr,
-            tags=tags or ["password_reset", "transactional"],
-        )
+        pass
 
     async def send_invitation(
         self,
@@ -490,24 +464,7 @@ class EmailSender:
             ...     role="Developer",
             ... )
         """
-        subject = f"You're Invited to {workspace_name or self.app_name}"
-
-        return await self.send(
-            to=to,
-            subject=subject,
-            template="invitation",
-            context={
-                "invitation_url": invitation_url,
-                "inviter_name": inviter_name,
-                "workspace_name": workspace_name,
-                "workspace_description": workspace_description,
-                "role": role,
-                "message": message,
-                "expires_in": expires_in,
-            },
-            from_addr=from_addr,
-            tags=tags or ["invitation", "transactional"],
-        )
+        pass
 
     async def send_welcome(
         self,
@@ -546,17 +503,4 @@ class EmailSender:
             ...     features=["Real-time sync", "Team collaboration", "Advanced analytics"],
             ... )
         """
-        return await self.send(
-            to=to,
-            subject=f"Welcome to {self.app_name}!",
-            template="welcome",
-            context={
-                "user_name": user_name,
-                "is_verified": is_verified,
-                "getting_started_steps": getting_started_steps,
-                "features": features,
-                "docs_url": docs_url,
-            },
-            from_addr=from_addr,
-            tags=tags or ["welcome", "onboarding"],
-        )
+        pass

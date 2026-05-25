@@ -34,8 +34,8 @@ class InAppChannel(NotificationChannel):
         action_url: str | None = None,
     ) -> bool:
         """No-op: notification already saved by service."""
-        return True
+        pass
 
     async def is_available(self) -> bool:
         """In-app channel is always available if the service is running."""
-        return True
+        pass

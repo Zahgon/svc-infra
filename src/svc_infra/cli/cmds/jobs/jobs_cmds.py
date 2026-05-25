@@ -15,9 +15,6 @@ from svc_infra.jobs.worker import process_one
 app = typer.Typer(help="Background jobs and scheduler commands")
 
 
-async def _noop_handler(job):
-    # Default handler does nothing; users should write their own runners
-    return None
 
 
 def _load_job_handler(

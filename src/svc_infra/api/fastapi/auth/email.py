@@ -74,22 +74,8 @@ class AuthEmailTemplateConfig:
     render: AuthEmailRenderer | None = None
 
 
-def _default_verification_config() -> AuthEmailTemplateConfig:
-    return AuthEmailTemplateConfig(
-        path="/verify",
-        template="verification",
-        expires_in="24 hours",
-        tags=["verification", "transactional"],
-    )
 
 
-def _default_password_reset_config() -> AuthEmailTemplateConfig:
-    return AuthEmailTemplateConfig(
-        path="/reset-password",
-        template="password_reset",
-        expires_in="1 hour",
-        tags=["password_reset", "transactional"],
-    )
 
 
 @dataclass(frozen=True)

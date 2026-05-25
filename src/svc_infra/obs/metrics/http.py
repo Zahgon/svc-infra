@@ -35,21 +35,6 @@ def instrument_requests():
 
     _orig = requests.sessions.Session.request
 
-    def _wrapped(self, method, url, *a, **kw):
-        host = _host(url)
-        method_u = (method or "GET").upper()
-        start = time.perf_counter()
-        try:
-            resp = _orig(self, method, url, *a, **kw)
-            code = str(getattr(resp, "status_code", 0))
-            return resp
-        except Exception:
-            code = "exc"
-            raise
-        finally:
-            elapsed = time.perf_counter() - start
-            _http_client_total.labels(host, method_u, code).inc()
-            _http_client_duration.labels(host, method_u).observe(elapsed)
 
     requests.sessions.Session.request = _wrapped  # type: ignore[method-assign]
 
@@ -61,37 +46,9 @@ def instrument_httpx():
     _orig_async = httpx.AsyncClient.send
 
     def _wrap_sync_send(send):
-        def _wrapped(self, request, *a, **kw):
-            host = _host(str(request.url))
-            method = str(request.method or "GET").upper()
-            start = time.perf_counter()
-            try:
-                resp = send(self, request, *a, **kw)
-                code = str(resp.status_code)
-                return resp
-            except Exception:
-                code = "exc"
-                raise
-            finally:
-                _http_client_total.labels(host, method, code).inc()
-                _http_client_duration.labels(host, method).observe(time.perf_counter() - start)
 
         return _wrapped
 
-    async def _wrapped_async(self, request, *a, **kw):
-        host = _host(str(request.url))
-        method = str(request.method or "GET").upper()
-        start = time.perf_counter()
-        try:
-            resp = await _orig_async(self, request, *a, **kw)
-            code = str(resp.status_code)
-            return resp
-        except Exception:
-            code = "exc"
-            raise
-        finally:
-            _http_client_total.labels(host, method, code).inc()
-            _http_client_duration.labels(host, method).observe(time.perf_counter() - start)
 
     httpx.Client.send = _wrap_sync_send(_orig_sync)  # type: ignore[method-assign]
     httpx.AsyncClient.send = _wrapped_async  # type: ignore[method-assign]

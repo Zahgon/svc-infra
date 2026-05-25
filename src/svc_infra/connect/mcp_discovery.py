@@ -151,88 +151,11 @@ class MCPOAuthDiscovery:
         servers return 404 for unauthenticated requests), falls back to
         checking the well-known resource metadata endpoint directly.
         """
-        try:
-            async with new_async_httpx_client(timeout_seconds=10.0) as client:
-                response = await client.post(
-                    mcp_server_url,
-                    json={"jsonrpc": "2.0", "method": "initialize", "id": 1, "params": {}},
-                    headers={"Content-Type": "application/json"},
-                )
-            logger.debug(
-                "OAuth probe response",
-                extra={
-                    "url": mcp_server_url,
-                    "status": response.status_code,
-                    "www_auth": response.headers.get("www-authenticate", ""),
-                },
-            )
-            if response.status_code == 401:
-                www_auth = response.headers.get("www-authenticate", "")
-                if www_auth.lower().startswith("bearer"):
-                    parsed = parse_www_authenticate(www_auth)
-                    if "resource_metadata" in parsed:
-                        logger.info(
-                            "OAuth probe: 401 with resource_metadata",
-                            extra={"url": mcp_server_url, "parsed_keys": list(parsed.keys())},
-                        )
-                        return True
-
-            # 401 without resource_metadata field — some servers (e.g.
-            # Notion /mcp) return a plain Bearer challenge.  Fall through to
-            # the well-known check below.
-            if response.status_code == 401:
-                logger.debug(
-                    "OAuth probe: 401 without resource_metadata, trying well-known",
-                    extra={"url": mcp_server_url},
-                )
-                return await self._check_wellknown_resource_metadata(mcp_server_url)
-
-            # Server did not return 401 — fall back to checking the well-known
-            # endpoint directly.  Some servers (e.g. Notion) return 404 for
-            # unauthenticated requests but still publish RFC 9728 metadata.
-            logger.debug(
-                "OAuth probe: no 401, trying well-known fallback",
-                extra={"url": mcp_server_url, "status": response.status_code},
-            )
-            return await self._check_wellknown_resource_metadata(mcp_server_url)
-        except (httpx.RequestError, httpx.HTTPStatusError) as exc:
-            logger.warning(
-                "OAuth probe request failed", extra={"url": mcp_server_url, "error": str(exc)}
-            )
-            return False
+        pass
 
     async def _check_wellknown_resource_metadata(self, mcp_server_url: str) -> bool:
         """GET the well-known resource metadata URL and check for authorization_servers."""
-        url = _origin_url(mcp_server_url) + "/.well-known/oauth-protected-resource"
-        try:
-            async with new_async_httpx_client(timeout_seconds=10.0) as client:
-                response = await client.get(url, headers={"Accept": "application/json"})
-        except httpx.RequestError as exc:
-            logger.debug(
-                "Well-known fallback request failed",
-                extra={"url": url, "error": str(exc)},
-            )
-            return False
-
-        if response.status_code != 200:
-            logger.debug(
-                "Well-known fallback: non-200",
-                extra={"url": url, "status": response.status_code},
-            )
-            return False
-
-        try:
-            data = response.json()
-        except Exception:
-            return False
-
-        result = bool(data.get("authorization_servers"))
-        logger.info(
-            "Well-known fallback: authorization_servers=%s",
-            result,
-            extra={"url": url},
-        )
-        return result
+        pass
 
     async def _fetch_resource_metadata(self, mcp_server_url: str) -> dict[str, Any]:
         # RFC 9728 §3: the protected resource advertises its metadata URL in the

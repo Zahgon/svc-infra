@@ -634,32 +634,7 @@ def _create_oauth_router(
     )
     async def oauth_login(request: Request, provider: str):
         """Initiate OAuth login flow."""
-        client = oauth.create_client(provider)
-        if not client:
-            raise HTTPException(404, "Provider not configured")
-
-        verifier, challenge = _gen_pkce_pair()
-        state = secrets.token_urlsafe(24)
-        nonce = secrets.token_urlsafe(24)
-
-        request.session[f"oauth:{provider}:pkce_verifier"] = verifier
-        request.session[f"oauth:{provider}:state"] = state
-        request.session[f"oauth:{provider}:nonce"] = nonce
-
-        # Stash 'next' across the round-trip (some IdPs drop unknown params)
-        nxt = request.query_params.get("next")
-        if nxt:
-            request.session[f"oauth:{provider}:next"] = nxt
-
-        redirect_uri = str(request.url_for("oauth_callback", provider=provider))
-        return await client.authorize_redirect(
-            request,
-            redirect_uri,
-            code_challenge=challenge,
-            code_challenge_method="S256",
-            state=state,
-            nonce=nonce,
-        )
+        pass
 
     @router.get(
         OAUTH_CALLBACK_PATH,
@@ -674,120 +649,7 @@ def _create_oauth_router(
         strategy: Strategy[Any, Any] = Depends(auth_backend.get_strategy),
     ):
         """Handle OAuth callback and complete authentication."""
-        # Handle provider-side errors up front
-        if err := request.query_params.get("error"):
-            description = request.query_params.get("error_description", "")
-            return _handle_oauth_error(request, provider, err, description)
-
-        client = oauth.create_client(provider)
-        if not client:
-            raise HTTPException(404, "Provider not configured")
-
-        # Validate state and get session values
-        verifier, nonce = await _validate_oauth_state(request, provider)
-
-        # Exchange code for token
-        token = await _exchange_code_for_token(client, request, verifier, provider)
-        if isinstance(token, RedirectResponse):  # Error occurred
-            return token
-
-        # Extract user information from provider
-        cfg = providers.get(provider, {})
-        (
-            email,
-            full_name,
-            provider_user_id,
-            email_verified,
-            raw_claims,
-        ) = await _extract_user_info_from_provider(request, client, token, provider, cfg, nonce)
-
-        if email_verified is False:
-            raise HTTPException(400, "unverified_email")
-        if not email:
-            raise HTTPException(400, "No email from provider")
-        if not provider_user_id:
-            raise HTTPException(400, "No user ID from provider")
-
-        # Process user authentication
-        user = await _process_user_authentication(
-            session,
-            user_model,
-            provider_account_model,
-            provider,
-            email,
-            full_name,
-            provider_user_id,
-            token,
-            raw_claims,
-        )
-
-        # Reject disabled accounts early
-        if not getattr(user, "is_active", True):
-            raise HTTPException(401, "account_disabled")
-
-        # Determine final redirect URL
-        redirect_url = _determine_final_redirect_url(request, provider, post_login_redirect)
-
-        # Handle MFA if required (do NOT set last_login yet; do it after MFA)
-        mfa_response = await _handle_mfa_redirect(policy, user, redirect_url)
-        if mfa_response:
-            _clean_oauth_session_state(request, provider)
-            return mfa_response
-
-        # NEW: set last_login only when we are actually logging in now
-        user.last_login = datetime.now(UTC)
-        await session.commit()
-
-        # Get client IP for location lookup
-        client_ip = getattr(request.client, "host", None)
-        ip_hash = hashlib.sha256(client_ip.encode()).hexdigest() if client_ip else None
-
-        # Look up location from IP (best-effort)
-        location = await lookup_ip_location(client_ip) if client_ip else None
-
-        # Create session + initial refresh token
-        raw_refresh, _rt = await issue_session_and_refresh(
-            session,
-            user_id=user.id,
-            tenant_id=getattr(user, "tenant_id", None),
-            user_agent=str(request.headers.get("user-agent", ""))[:512],
-            ip_hash=ip_hash,
-            location=location,
-        )
-
-        # Commit the session and refresh token to the database
-        await session.commit()
-
-        # Generate JWT token for the response
-        jwt_token = await strategy.write_token(user)
-
-        # If redirecting to a different origin, append token as URL fragment for frontend to extract
-        # This handles cross-port scenarios like localhost:8000 -> localhost:3000
-        parsed_redirect = urlparse(redirect_url)
-        request_origin = f"{request.url.scheme}://{request.url.netloc}"
-        redirect_origin = f"{parsed_redirect.scheme}://{parsed_redirect.netloc}"
-
-        if redirect_origin and redirect_origin != request_origin:
-            # Cross-origin redirect: append token as URL fragment
-            # Fragment is not sent to server, only accessible to client-side JS
-            separator = "#" if not parsed_redirect.fragment else "&"
-            redirect_url = f"{redirect_url}{separator}access_token={jwt_token}"
-
-        # Create response with auth + refresh cookies (for same-origin requests)
-        resp = RedirectResponse(url=redirect_url, status_code=status.HTTP_302_FOUND)
-        await _set_cookie_on_response(resp, strategy, user, refresh_raw=raw_refresh)
-
-        # Clean up session state
-        _clean_oauth_session_state(request, provider)
-
-        # Optional: hook
-        if hasattr(policy, "on_login_success"):
-            try:
-                await policy.on_login_success(user)
-            except Exception:
-                pass
-
-        return resp
+        pass
 
     @router.post(
         OAUTH_REFRESH_PATH,

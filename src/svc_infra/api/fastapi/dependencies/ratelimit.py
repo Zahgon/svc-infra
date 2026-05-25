@@ -91,38 +91,5 @@ def rate_limiter(
 ):
     store_ = store or InMemoryRateLimitStore(limit=limit)
 
-    async def dep(request: Request):
-        tenant_id = None
-        if scope_by_tenant or limit_resolver:
-            try:
-                if _resolve_tenant_id is not None:
-                    tenant_id = await _resolve_tenant_id(request)
-            except Exception:
-                tenant_id = None
-
-        key = key_fn(request)
-        if scope_by_tenant and tenant_id:
-            key = f"{key}:tenant:{tenant_id}"
-
-        eff_limit = limit
-        if limit_resolver:
-            try:
-                v = limit_resolver(request, tenant_id)
-                eff_limit = int(v) if v is not None else limit
-            except Exception:
-                eff_limit = limit
-
-        count, _store_limit, reset = store_.incr(str(key), window)
-        if count > eff_limit:
-            retry = max(0, reset - int(time.time()))
-            try:
-                emit_rate_limited(str(key), eff_limit, retry)
-            except Exception as e:
-                logger.warning("Failed to emit rate limit metric: %s", e)
-            raise HTTPException(
-                status_code=429,
-                detail="Rate limit exceeded",
-                headers={"Retry-After": str(retry)},
-            )
 
     return dep
